@@ -113,136 +113,70 @@ function extrude(a,pts,hw,col,x=0){
     const A=P(i,-1),B=P(j,-1),C=P(j,1),D=P(i,1),c=shade(1.12);for(const v of[A,B,C,A,C,D])vert(a,v,uv,c,n)}
 }
 
-/* ---------- اسلحه‌ها (لوله رو به -z، مبدأ روی دسته) ---------- */
-const DARK=[.14,.15,.17],MID=[.30,.31,.34],STEEL=[.46,.48,.52],SILVER=[.74,.76,.80],WOOD=[.52,.27,.10],OLIVE=[.29,.35,.21],TAN=[.62,.51,.33],BLACK=[.07,.07,.08],SKIN=[.80,.57,.42],GLOVE=[.13,.12,.11];
-const gunCache={};
+/* ---------- مدل‌های آماده (Quaternius، مجوز CC0)؛ ساخته‌شده با tools/build_models.py ---------- */
+const DARK=[.14,.15,.17],WOOD=[.52,.27,.10];
+const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer;
+const lazy={};
+const once=(k,f)=>lazy[k]||(lazy[k]=f());
+const FRAMES=()=>once('frames',()=>new Float32Array(bytes(MODELS.frames)));
+
+/* اسلحه: لوله رو به -z، مبدأ روی دسته */
 function gunMesh(w){
-  if(gunCache[w])return gunCache[w];
-  const a=[],cyl=(y,z0,z1,r,c,x=0,seg=10)=>tube(a,[x,y,z0],[x,y,z1],r,r,r,r,c,seg);
-  const ex=(pts,hw,c,x)=>extrude(a,pts,hw,c,x);
-  const trigger=()=>{ex([[-.085,-.005],[-.02,-.005],[-.02,-.014],[-.085,-.014]],.008,DARK);ex([[-.088,-.01],[-.078,-.01],[-.075,-.058],[-.04,-.064],[-.04,-.072],[-.082,-.068]],.008,DARK);ex([[-.058,-.012],[-.05,-.012],[-.046,-.04],[-.054,-.038]],.004,STEEL)};
-  const grip=(c=DARK)=>ex([[-.035,0],[.02,0],[.055,-.11],[.005,-.122]],.019,c);
-  let muzzle=-.5;
-  if(w==='knife'){
-    ex([[-.34,.012],[-.29,.038],[-.075,.032],[-.075,-.006],[-.27,-.008]],.006,SILVER);ex([[-.29,.014],[-.09,.014],[-.09,.008],[-.29,.008]],.0075,STEEL);
-    ex([[-.075,.055],[-.055,.055],[-.055,-.03],[-.075,-.03]],.018,DARK);tube(a,[0,.008,-.055],[0,-.004,.065],.021,.026,.019,.022,GLOVE,8);muzzle=-.34;
-  }else if(w==='he'||w==='flash'||w==='smoke'){
-    const c=w==='he'?OLIVE:w==='flash'?SILVER:[.45,.47,.5];
-    if(w==='he')sphere(a,[0,0,-.03],.052,.06,.052,c,12,9);else{cyl(0,-.085,.04,.04,c,0,12);cyl(0,-.04,-.015,.042,w==='smoke'?[.2,.6,.3]:[.8,.7,.2],0,12)}
-    cyl(0,.035,.062,.018,DARK);ex([[.03,.02],[.066,.05],[.062,.062],[.02,.035]],.008,STEEL);muzzle=-.1;
-  }else if(w==='glock'||w==='usp'||w==='deagle'){
-    const big=w==='deagle',c=big?SILVER:DARK,l=big?.25:w==='usp'?.205:.19,h=big?.072:.056;
-    ex([[-l,.012],[-l,h],[-l+.012,h+.008],[.045,h+.008],[.05,.012]],big?.022:.019,c);
-    ex([[-l+.01,.012],[-l+.02,-.012],[-.02,-.012],[-.02,.012],[.04,.012]],.017,big?STEEL:BLACK);
-    grip(big?BLACK:DARK);trigger();cyl(h*.6,-l-.012,-l,big?.013:.01,STEEL);
-    if(w==='usp')cyl(h*.6,-l-.14,-l,.017,BLACK,0,12);
-    ex([[-l+.015,h+.008],[-l+.03,h+.008],[-l+.028,h+.022],[-l+.018,h+.022]],.004,BLACK);ex([[.02,h+.008],[.042,h+.008],[.042,h+.022],[.024,h+.022]],.012,BLACK);
-    muzzle=-l-(w==='usp'?.15:.02);
-  }else if(w==='mp5'){
-    ex([[-.24,-.005],[-.24,.062],[.09,.062],[.11,.03],[.09,-.005]],.024,DARK);cyl(.045,-.33,-.24,.012,STEEL);cyl(.078,-.3,-.02,.011,MID);
-    ex([[-.3,-.02],[-.3,.028],[-.2,.028],[-.19,-.02]],.028,BLACK);grip();trigger();
-    ex([[-.16,0],[-.125,0],[-.15,-.1],[-.185,-.16],[-.215,-.15],[-.182,-.085]],.014,MID);
-    ex([[.09,.045],[.27,.045],[.29,-.055],[.25,-.06],[.22,.02],[.09,.02]],.017,DARK);
-    cyl(.095,-.265,-.245,.02,BLACK,0,8);cyl(.095,.02,.05,.018,BLACK,0,8);muzzle=-.33;
-  }else if(w==='p90'){
-    ex([[-.27,.0],[-.27,.05],[-.21,.085],[.2,.085],[.24,.05],[.24,-.075],[.17,-.085],[.14,-.02],[.06,-.02],[.04,-.11],[.0,-.115],[-.02,-.04],[-.09,-.075],[-.13,-.07],[-.16,-.02]],.028,DARK);
-    ex([[-.18,.085],[.15,.085],[.15,.104],[-.18,.104]],.022,[.55,.45,.25]);cyl(.035,-.34,-.27,.012,STEEL);ex([[-.1,.104],[-.02,.104],[-.03,.15],[-.09,.15]],.012,BLACK);cyl(.138,-.095,-.02,.018,BLACK);muzzle=-.34;
-  }else if(w==='ak47'||w==='galil'){
-    const wd=w==='ak47'?WOOD:BLACK,metal=w==='ak47'?DARK:MID;
-    ex([[-.22,.0],[-.22,.055],[-.16,.07],[.08,.07],[.1,.05],[.1,0]],.022,metal);
-    ex([[-.36,.005],[-.36,.04],[-.22,.048],[-.22,-.008]],.027,wd);cyl(.066,-.36,-.22,.014,w==='ak47'?WOOD:DARK);
-    cyl(.028,-.55,-.36,.011,STEEL);cyl(.066,-.46,-.36,.009,DARK);ex([[-.475,.02],[-.45,.02],[-.45,.095],[-.462,.1]],.007,DARK);cyl(.028,-.59,-.55,.016,BLACK);
-    ex([[-.175,.005],[-.1,.005],[-.12,-.075],[-.165,-.155],[-.225,-.2],[-.265,-.165],[-.215,-.11],[-.19,-.055]],.017,w==='ak47'?[.2,.13,.09]:BLACK);
-    grip(w==='ak47'?WOOD:BLACK);trigger();
-    if(w==='ak47')ex([[.09,.05],[.33,.02],[.34,-.085],[.3,-.09],[.14,-.01],[.09,.005]],.019,WOOD);
-    else{cyl(.045,.09,.32,.012,MID);cyl(-.02,.12,.32,.01,MID);ex([[.31,.06],[.34,.06],[.34,-.06],[.31,-.05]],.018,DARK)}
-    ex([[.0,.07],[.03,.07],[.025,.092],[.005,.092]],.01,BLACK);muzzle=-.59;
-  }else if(w==='m4'||w==='famas'){
-    if(w==='m4'){
-      ex([[-.2,-.005],[-.2,.062],[.09,.062],[.11,.03],[.08,-.005]],.021,DARK);cyl(.035,-.38,-.2,.031,BLACK,0,10);for(let z=-.36;z<-.22;z+=.035)cyl(.035,z,z+.012,.034,DARK);
-      cyl(.035,-.54,-.38,.01,STEEL);cyl(.035,-.6,-.54,.017,BLACK);ex([[-.43,.04],[-.39,.04],[-.405,.115],[-.415,.115]],.006,DARK);
-      ex([[-.13,.0],[-.065,.0],[-.082,-.09],[-.11,-.165],[-.175,-.15],[-.145,-.08]],.015,MID);grip();trigger();
-      cyl(.04,.09,.2,.016,MID);ex([[.17,.062],[.32,.062],[.33,-.075],[.29,-.078],[.23,.0],[.17,.015]],.02,DARK);
-      ex([[-.13,.062],[-.1,.105],[.04,.105],[.06,.062],[.035,.062],[.025,.084],[-.085,.084],[-.105,.062]],.009,DARK);muzzle=-.6;
-    }else{
-      ex([[-.24,-.01],[-.22,.06],[.24,.062],[.3,.04],[.3,-.085],[.23,-.09],[.16,-.02],[.02,-.015]],.026,OLIVE);
-      ex([[-.2,.062],[-.15,.135],[.13,.135],[.18,.062],[.15,.062],[.115,.112],[-.13,.112],[-.165,.062]],.008,DARK);
-      cyl(.028,-.44,-.24,.012,STEEL);cyl(.028,-.48,-.44,.018,BLACK);grip(DARK);trigger();ex([[.08,-.02],[.15,-.02],[.16,-.14],[.1,-.145]],.015,MID);muzzle=-.48;
-    }
-  }else if(w==='aug'){
-    ex([[-.2,-.012],[-.17,.055],[.22,.06],[.31,.035],[.31,-.09],[.24,-.1],[.14,-.02],[.02,-.012],[.0,-.06],[-.06,-.065],[-.09,-.012]],.027,OLIVE);
-    cyl(.03,-.46,-.2,.012,STEEL);cyl(.03,-.5,-.46,.017,BLACK);ex([[-.24,.02],[-.19,.02],[-.215,-.12],[-.255,-.115]],.012,BLACK);
-    cyl(.108,-.17,.11,.026,DARK,0,12);cyl(.108,-.2,-.17,.032,BLACK,0,12);ex([[-.08,.055],[.04,.055],[.04,.085],[-.08,.085]],.01,DARK);
-    grip(DARK);trigger();ex([[.07,-.02],[.14,-.02],[.155,-.155],[.095,-.16]],.015,[.35,.3,.2]);muzzle=-.5;
-  }else if(w==='awp'||w==='scout'){
-    const c=w==='awp'?OLIVE:DARK,l=w==='awp'?-.74:-.66;
-    ex([[-.3,-.005],[-.3,.04],[.08,.052],[.16,.02],[.36,.028],[.37,-.11],[.33,-.115],[.2,-.055],[.07,-.075],[.05,-.022],[-.05,-.022],[-.06,-.005]],.025,c);
-    ex([[-.14,.04],[-.14,.072],[.06,.072],[.06,.04]],.015,STEEL);cyl(.052,l,-.3,w==='awp'?.014:.011,DARK);cyl(.052,l-.07,l,w==='awp'?.024:.016,BLACK);
-    cyl(.122,-.17,.07,.022,BLACK,0,12);cyl(.122,-.26,-.17,.034,DARK,0,14);cyl(.122,.07,.13,.028,DARK,0,14);cyl(.15,-.05,-.02,.012,DARK);
-    ex([[-.12,.07],[-.095,.07],[-.095,.1],[-.12,.1]],.01,DARK);ex([[.02,.07],[.045,.07],[.045,.1],[.02,.1]],.01,DARK);
-    ex([[-.14,-.005],[-.075,-.005],[-.085,-.085],[-.135,-.085]],.015,BLACK);trigger();tube(a,[.02,.05,.04],[.07,.025,.05],.008,.008,.008,.008,STEEL,6);sphere(a,[.078,.022,.052],.015,.015,.015,BLACK,8,6);muzzle=l-.07;
-  }else if(w==='nova'){
-    ex([[-.14,-.005],[-.14,.062],[.08,.062],[.11,.025],[.08,-.005]],.024,DARK);cyl(.048,-.52,-.14,.015,STEEL);cyl(.012,-.46,-.14,.017,DARK);
-    cyl(.012,-.36,-.22,.028,BLACK,0,12);for(let z=-.35;z<-.23;z+=.025)cyl(.012,z,z+.008,.031,DARK,0,12);
-    ex([[.08,.05],[.33,.025],[.34,-.09],[.29,-.095],[.14,-.02],[.08,-.01]],.022,BLACK);grip(BLACK);trigger();ex([[-.51,.063],[-.495,.063],[-.495,.078],[-.51,.078]],.004,BLACK);muzzle=-.52;
-  }else if(w==='m249'){
-    ex([[-.24,-.015],[-.24,.07],[.1,.07],[.12,-.015]],.032,OLIVE);ex([[-.2,.07],[-.16,.095],[.06,.095],[.08,.07]],.022,DARK);
-    cyl(.035,-.62,-.24,.015,DARK);cyl(.035,-.66,-.62,.021,BLACK);cyl(.035,-.4,-.24,.027,MID);
-    ex([[-.19,-.015],[-.05,-.015],[-.05,-.145],[-.19,-.145]],.05,[.24,.29,.17],-.03);tube(a,[-.008,-.05,-.55],[-.07,-.19,-.6],.007,.007,.007,.007,STEEL,6);tube(a,[.008,-.05,-.55],[.07,-.19,-.6],.007,.007,.007,.007,STEEL,6);
-    ex([[.12,.055],[.33,.05],[.34,-.085],[.29,-.085],[.2,-.005],[.12,-.005]],.022,DARK);grip();trigger();tube(a,[0,.095,-.22],[0,.14,-.14],.008,.008,.008,.008,DARK,6);tube(a,[0,.14,-.14],[0,.095,-.06],.008,.008,.008,.008,DARK,6);muzzle=-.66;
-  }
-  const m=mesh(a);m.muzzle=muzzle;m.data=a;return gunCache[w]=m;
+  return once('gun:'+w,()=>{
+    const src=w==='flash'||w==='smoke'?'he':MODELS.guns[w]?w:'knife', g=MODELS.guns[src];
+    const P=new Int16Array(bytes(g.pos)),N=new Int8Array(bytes(g.nrm)),C=new Uint8Array(bytes(g.col));
+    const pal=g.palette.map(c=>{const v=c.map(x=>x/255);
+      if(w!==src&&v[1]>v[0]*1.05&&v[1]>v[2]){const q=w==='flash'?.72:.45;return[q,q,q*1.04]}return v});
+    const a=[],uv=[WHITE[0],WHITE[1]];
+    for(let i=0;i<C.length;i++)for(let k=0;k<3;k++){const j=(i*3+k)*3;
+      vert(a,[P[j]/16384,P[j+1]/16384,P[j+2]/16384],uv,pal[C[i]],[N[j]/127,N[j+1]/127,N[j+2]/127])}
+    let[my,mz]=g.muzzle;
+    if(w==='usp'){tube(a,[0,my,mz],[0,my,mz-.13],.018,.018,.018,.018,DARK,10);mz-=.13}
+    if(w==='m249'){box(a,-.055,-.15,-.27,.055,-.02,-.13,5,[.19,.23,.14]);tube(a,[0,my,mz],[0,my,mz-.05],.02,.02,.02,.02,DARK,8)}
+    const m=mesh(a);m.muzzle=mz;m.muzzleY=my;return m;
+  });
 }
 
-/* ---------- آدم‌ها ---------- */
-const LOOK={
-  C:{shirt:[.17,.24,.40],vest:[.09,.11,.16],pants:[.15,.18,.26],boot:[.07,.07,.08],belt:[.06,.06,.07]},
-  T:{shirt:[.50,.38,.23],vest:[.27,.21,.13],pants:[.36,.34,.25],boot:[.17,.11,.07],belt:[.14,.10,.06]}};
-const humanCache={};
-function arm(a,shoulder,elbow,hand,L,glove){
-  tube(a,shoulder,elbow,.072,.072,.052,.052,L.shirt,8,false,7);sphere(a,elbow,.054,.054,.054,L.shirt,8,6,0,1,7);
-  tube(a,elbow,hand,.052,.052,.037,.034,L.shirt,8,false,7);sphere(a,hand,.042,.038,.052,glove,8,6);
+/* ---------- آدمک‌ها: مش استخوان‌دار که هر فریمِ حرکتش یک بار حساب و نگه داشته می‌شود ---------- */
+function charData(team){
+  return once('char:'+team,()=>{
+    const c=MODELS.chars[team];
+    return{pos:new Int16Array(bytes(c.pos)),nrm:new Int8Array(bytes(c.nrm)),col:new Uint8Array(bytes(c.col)),
+      jnt:new Uint8Array(bytes(c.jnt)),wgt:new Uint8Array(bytes(c.wgt)),idx:new Uint16Array(bytes(c.idx)),pal:c.palette.map(v=>v.map(x=>x/255))};
+  });
 }
-function human(team){
-  if(humanCache[team])return humanCache[team];
-  const L=LOOK[team],leg=[],torso=[],head=[],arms=[];
-  // پا: مبدأ روی لگن
-  tube(leg,[0,.02,0],[0,-.43,-.015],.108,.115,.073,.078,L.pants,10,false,7);sphere(leg,[0,-.43,-.015],.074,.072,.079,L.pants,10,7,0,1,7);
-  tube(leg,[0,-.43,-.015],[0,-.74,.01],.073,.078,.056,.062,L.pants,10,false,7);
-  sphere(leg,[0,-.43,-.072],.052,.068,.035,L.vest,8,6);  // زانوبند
-  tube(leg,[0,-.7,.01],[0,-.87,.015],.066,.072,.063,.07,L.boot,10);sphere(leg,[0,-.855,-.05],.068,.05,.14,L.boot,10,6);
-  // تنه: مبدأ روی لگن
-  tube(torso,[0,-.04,0],[0,.2,0],.17,.115,.15,.1,L.pants,12,true,7);
-  tube(torso,[0,.1,0],[0,.38,-.005],.15,.1,.2,.128,L.shirt,12,false,7);
-  tube(torso,[0,.38,-.005],[0,.56,0],.2,.128,.215,.115,L.shirt,12,false,7);
-  sphere(torso,[0,.555,0],.22,.085,.118,L.shirt,12,7,.5,1,7);
-  tube(torso,[0,.19,-.008],[0,.5,-.008],.175,.133,.212,.143,L.vest,12,true,7);
-  tube(torso,[0,.095,0],[0,.15,0],.165,.116,.165,.116,L.belt,12);
-  for(const x of[-.1,0,.1])tube(torso,[x,.2,-.135],[x,.31,-.14],.037,.026,.037,.026,L.belt,8);
-  for(const x of[-.11,.11]){tube(torso,[x,.5,-.09],[x,.6,.02],.028,.018,.028,.018,L.vest,6);sphere(torso,[x*2,.53,0],.082,.075,.085,team==='C'?L.vest:L.shirt,8,6,0,1,7)}
-  box(torso,-.11,.22,.115,.11,.46,.19,7,team==='C'?L.belt:[.3,.33,.2]); // کوله
-  // سر
-  tube(head,[0,.56,0],[0,.68,-.01],.058,.058,.052,.052,SKIN,10,false);
-  if(team==='C'){
-    sphere(head,[0,.745,-.01],.096,.115,.102,SKIN,14,10);
-    sphere(head,[0,.775,-.002],.118,.108,.13,[.11,.13,.19],14,8,.47,1);       // کلاه‌خود
-    tube(head,[0,.765,-.002],[0,.778,-.002],.122,.133,.12,.13,[.08,.09,.13],14,false);
-    tube(head,[-.09,.752,-.1],[.09,.752,-.1],.022,.012,.022,.012,[.03,.04,.06],8);   // عینک
-    for(const x of[-.108,.108])sphere(head,[x,.74,.005],.025,.042,.035,L.belt,8,6);
-    sphere(head,[0,.692,-.085],.038,.02,.02,[.55,.36,.28],8,5);
-  }else{
-    sphere(head,[0,.75,-.008],.102,.122,.108,[.09,.09,.09],14,10);              // صورت‌بند
-    sphere(head,[0,.758,-.082],.075,.026,.038,SKIN,10,6);
-    for(const x of[-.028,.028])sphere(head,[x,.76,-.119],.011,.008,.005,[.05,.04,.03],6,4);
-    tube(head,[0,.795,-.008],[0,.83,-.008],.104,.112,.092,.098,[.55,.09,.07],14,false);   // سربند
-    tube(head,[.01,.81,.1],[.05,.68,.15],.022,.01,.012,.006,[.55,.09,.07],6);
-    tube(head,[0,.625,-.015],[0,.675,-.01],.092,.095,.068,.068,[.55,.45,.3],12,false,7);  // چفیه
+function skin(team,frame){
+  const d=charData(team),F=FRAMES(),n=d.col.length,out=new Float32Array(n*STRIDE),base=frame*MODELS.joints*12,m=new Float32Array(12);
+  for(let v=0;v<n;v++){
+    m.fill(0);
+    for(let k=0;k<3;k++){const w=d.wgt[v*3+k]/255;if(!w)continue;const o=base+d.jnt[v*3+k]*12;for(let i=0;i<12;i++)m[i]+=F[o+i]*w}
+    const x=d.pos[v*3]/8192,y=d.pos[v*3+1]/8192,z=d.pos[v*3+2]/8192,a=d.nrm[v*3]/127,b=d.nrm[v*3+1]/127,c=d.nrm[v*3+2]/127,col=d.pal[d.col[v]],o=v*STRIDE;
+    for(let r=0;r<3;r++){out[o+r]=m[r*4]*x+m[r*4+1]*y+m[r*4+2]*z+m[r*4+3];out[o+8+r]=m[r*4]*a+m[r*4+1]*b+m[r*4+2]*c}
+    out[o+3]=WHITE[0];out[o+4]=WHITE[1];out[o+5]=col[0];out[o+6]=col[1];out[o+7]=col[2];
   }
-  // دست‌ها: مبدأ روی خط شانه، تفنگ در (.11,-.13,-.26)
-  arm(arms,[.23,0,.0],[.27,-.23,-.04],[.115,-.185,-.235],L,GLOVE);
-  arm(arms,[-.23,0,.0],[-.19,-.2,-.24],[.075,-.145,-.46],L,GLOVE);
-  return humanCache[team]={leg:mesh(leg),torso:mesh(torso),head:mesh(head),arms:mesh(arms)};
+  return out;
 }
+function indexed(verts,idx){
+  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,verts,gl.STATIC_DRAW);
+  const i=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW);
+  return{b,i,n:idx.length};
+}
+const charMesh=(team,frame)=>once('pose:'+team+frame,()=>indexed(skin(team,frame),charData(team).idx));
+/* دست‌های خودِ بازیکن: همان دست‌های آدمک در حالت نشانه‌گیری، نسبت به دسته‌ی اسلحه */
+function handsMesh(team,hold,both){
+  return once('hands:'+team+hold+both,()=>{
+    const d=charData(team),f=MODELS.clips[hold+'_view'][0],verts=skin(team,f),anchor=MODELS.anchors[f];
+    const arm=new Set(both?MODELS.armR.concat(MODELS.armL):MODELS.armR),mine=v=>{let w=0;for(let k=0;k<3;k++)if(arm.has(d.jnt[v*3+k]))w+=d.wgt[v*3+k];return w>128};
+    const glove=new Set(MODELS.hands);
+    for(let v=0;v<d.col.length;v++){
+      for(let r=0;r<3;r++)verts[v*STRIDE+r]-=anchor[r];
+      if(glove.has(d.jnt[v*3]))verts.set(team==='C'?[.11,.12,.14]:[.2,.15,.1],v*STRIDE+5); // دستکش
+    }
+    const idx=[];for(let i=0;i<d.idx.length;i+=3){const t=[d.idx[i],d.idx[i+1],d.idx[i+2]];if(t.every(mine))idx.push(...t)}
+    return indexed(verts,new Uint16Array(idx));
+  });
+}
+const holdOf=w=>['rifle','smg','shotgun','sniper','heavy'].includes((W[w]||{}).cat)?'rifle':'pistol';
 
 /* ---------- ماتریس‌ها (ستونی) ---------- */
 const I=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
@@ -263,7 +197,7 @@ function draw(ms,model=I,alpha=1,lit=1){
   gl.bindBuffer(gl.ARRAY_BUFFER,ms.b);const S=STRIDE*4;
   gl.vertexAttribPointer(loc.p,3,gl.FLOAT,false,S,0);gl.vertexAttribPointer(loc.u,2,gl.FLOAT,false,S,12);gl.vertexAttribPointer(loc.c,3,gl.FLOAT,false,S,20);gl.vertexAttribPointer(loc.n,3,gl.FLOAT,false,S,32);
   gl.uniformMatrix4fv(loc.Um,false,model===I?VP:mul(VP,model));gl.uniformMatrix4fv(loc.Uw,false,model);gl.uniform1f(loc.Ua,alpha);gl.uniform1f(loc.Ulit,lit);
-  gl.drawArrays(gl.TRIANGLES,0,ms.n);
+  if(ms.i){gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ms.i);gl.drawElements(gl.TRIANGLES,ms.n,gl.UNSIGNED_SHORT,0)}else gl.drawArrays(gl.TRIANGLES,0,ms.n);
 }
 
 /* ---------- آسمان و نقشه ---------- */
@@ -369,22 +303,21 @@ function buildStatic(){
 
 /* ---------- رسم صحنه ---------- */
 function drawPlayer(p,now){
-  const h=human(p.team),[x,y,z]=p.pos,root=chain(mT(x,y,z),mRY(p.yaw));
+  const[x,y,z]=p.pos,root=chain(mT(x,y,z),mRY(p.yaw),mS(.97,.97,.97));
+  const w=W[p.w]?p.w:'knife',hold=holdOf(w);
+  let clip='death',i=0;
   if(!p.alive){
-    const d=chain(root,mT(0,.14,.55),mRX(1.5708),mT(0,-.3,0));
-    draw(h.torso,d);draw(h.head,d);
-    for(const s of[-.1,.1])draw(h.leg,chain(root,mT(s,.14,.55),mRX(-1.5708+s),mS(1,1,1)));
-    return;
+    if(!p.deadAt)p.deadAt=now;
+    i=Math.min(MODELS.clips.death[1]-1,Math.floor((now-p.deadAt)/80));
+  }else{
+    p.deadAt=0;
+    clip=hold+(p.crouch?(p.walk?'_sneak':'_crouch'):(p.walk?'_run':'_aim'));
+    const n=MODELS.clips[clip][1],cycle=p.crouch?1.7:2.4; // واحدِ walk برای یک دور کامل قدم
+    if(n>1){i=Math.floor((p.walk||0)/cycle*n)%n;if(p.back)i=n-1-i}
   }
-  const hip=p.crouch?.6:.885, sw=Math.sin(p.walk*4.2)*(p.walk?.6:0), bob=p.walk?Math.abs(Math.cos(p.walk*4.2))*.035:Math.sin(now/600+p.id)*.006;
-  for(const[s,sx]of[[sw,-.105],[-sw,.105]])draw(h.leg,p.crouch?chain(root,mT(sx,hip,0),mRX(sx<0?1.15+s*.3:-.1+s*.3),mS(1,.72,1)):chain(root,mT(sx,hip,0),mRX(s)));
-  const body=chain(root,mT(0,hip+bob,0),mRY(sw*.1),mRX(p.crouch?-.22:-.04));
-  draw(h.torso,body);
-  const pit=clamp(p.pitch||0,-1,1);
-  draw(h.head,chain(body,mT(0,.62,0),mRX(pit*.5),mT(0,-.62,0)));
-  const arms=chain(body,mT(0,.5,0),mRX(pit));
-  draw(h.arms,arms);
-  const g=W[p.w]?p.w:'knife';draw(gunMesh(g),chain(arms,mT(.11,-.14,-.26)));
+  const f=MODELS.clips[clip][0]+i;
+  draw(charMesh(p.team==='C'?'C':'T',f),root);
+  if(p.alive){const a=MODELS.anchors[f];draw(gunMesh(w),chain(root,mT(a[0],a[1],a[2]),mRX(clamp(p.pitch||0,-.5,.5))))}
 }
 let bobT=0, swayX=0, swayY=0, lastYaw=0, lastPit=0;
 function render(dt){
@@ -405,6 +338,7 @@ function render(dt){
     p.pos=p.from.map((v,i)=>v+(p.to[i]-v)*k);
     let dy=(p.ty-p.fy)%(Math.PI*2);if(dy>Math.PI)dy-=Math.PI*2;if(dy<-Math.PI)dy+=Math.PI*2;p.yaw=p.fy+dy*Math.min(1,k);
     const moved=Math.hypot(p.pos[0]-prev[0],p.pos[2]-prev[2]);
+    if(moved>.003)p.back=(p.pos[0]-prev[0])*-Math.sin(p.yaw)+(p.pos[2]-prev[2])*-Math.cos(p.yaw)<-moved*.4;
     if(moved>.003){p.walk=(p.walk||0)+moved*1.3;p.still=0}else if((p.still=(p.still||0)+dt)>.15)p.walk=0;
     list.push(p);drawPlayer(p,now);
   }
@@ -439,18 +373,6 @@ function bombMesh(){if(!extra.b){const a=[];box(a,-.24,0,-.16,.24,.09,.16,7,[.35
 function tracerMesh(){if(!extra.t){const a=[];tube(a,[0,0,0],[0,0,-1],.004,.004,.012,.012,[1.5,1.25,.55],5,false);extra.t=mesh(a)}return extra.t}
 function glow(m,al){if(!extra.g){const a=[];sphere(a,[0,0,0],1,1,1,[1.6,.85,.15],8,6);extra.g=mesh(a)}draw(extra.g,m,al,0)}
 const flatCache={};function setFlat(k){const q=Math.round(k*20)/20;if(!flatCache[q]){const a=[];sphere(a,[0,0,0],1,1,1,[q,q,q*1.02],12,8);flatCache[q]=mesh(a)}ballMesh=flatCache[q]}
-const vmCache={};
-function handsMesh(team,kind){
-  const k=team+kind;if(vmCache[k])return vmCache[k];
-  const a=[],L=LOOK[team];
-  // دست راست روی دسته
-  tube(a,[.16,-.3,.42],[.02,-.085,.07],.075,.075,.038,.036,L.shirt,10,false,7);sphere(a,[.012,-.06,.022],.033,.05,.042,GLOVE,10,7);
-  for(let i=0;i<3;i++)tube(a,[.03,-.04-i*.022,.012],[-.02,-.047-i*.022,-.032],.0105,.0105,.01,.01,GLOVE,6);
-  if(kind==='long'){tube(a,[-.3,-.3,.18],[-.05,-.07,-.22],.072,.072,.036,.034,L.shirt,10,false,7);sphere(a,[-.022,-.035,-.255],.038,.032,.058,GLOVE,10,7);
-    for(let i=0;i<4;i++)tube(a,[-.028,-.03,-.215-i*.024],[.032,-.012,-.22-i*.024],.0105,.0105,.009,.009,GLOVE,6)}
-  else if(kind==='pistol'){tube(a,[-.25,-.3,.3],[-.035,-.09,.05],.07,.07,.036,.034,L.shirt,10,false,7);sphere(a,[-.022,-.075,.012],.032,.045,.04,GLOVE,10,7)}
-  return vmCache[k]=mesh(a);
-}
 function viewModel(dt,asp){
   const moving=Math.hypot(input.mx,input.my)>.2&&me.ground;if(moving)bobT+=dt*9;
   const bx=moving?Math.sin(bobT/2)*.011:0,by=moving?Math.abs(Math.cos(bobT/2))*.011:0;
@@ -458,13 +380,13 @@ function viewModel(dt,asp){
   const rl=reloadT>0?Math.sin(Math.min(1,1-reloadT/W[me.cur].rel)*Math.PI):0;
   const knife=me.cur==='knife',nade=isNade(me.cur),cat=(W[me.cur]||{}).cat;
   const sw=knife?kick:0, draw0=clamp(shotCd>0&&!kick?shotCd*2:0,0,.5);
-  const x=(scoped?.02:cat==='pistol'?.13:.155)+bx+swayX-sw*.08, y=(scoped?-.12:-.155)-by-rl*.14+swayY-draw0*.2, z=(cat==='pistol'||knife||nade?-.42:-.34)+(knife?-sw*.22:kick*.045);
-  const M=chain(mT(x,y,z),mRY(scoped?0:.07+sw*.7),mRX(rl*.55+(knife?-sw*.5:kick*.07)),mRZ(rl*.35+(knife?.35:0)));
+  const x=(scoped?.02:cat==='pistol'?.12:.15)+bx+swayX-sw*.08, y=(scoped?-.14:-.19)-by-rl*.14+swayY-draw0*.2, z=(cat==='pistol'||knife||nade?-.52:-.50)+(knife?-sw*.22:kick*.045);
+  const M=chain(mT(x,y,z),mRY(scoped?0:.07+sw*.7),mRX(rl*.55+(knife?.45-sw*.9:kick*.07)),mRZ(rl*.35+(knife?.35:0)));
   gl.clear(gl.DEPTH_BUFFER_BIT);
   const keep=VP;VP=perspective(1.0,asp);
   // نور دست و تفنگ همراه دوربین است
   draw(gunMesh(me.cur),M);
-  draw(handsMesh(me.team,knife||nade?'one':cat==='pistol'?'pistol':'long'),M);
-  if(kick>.55&&!knife&&!nade){gl.enable(gl.BLEND);draw(muzzleMesh,chain(M,mT(0,cat==='pistol'?.035:.035,gunMesh(me.cur).muzzle),mRZ(Math.random()*6)),.95,0);gl.disable(gl.BLEND)}
+  draw(handsMesh(me.team==='C'?'C':'T',holdOf(me.cur),!knife&&!nade),M);
+  if(kick>.55&&!knife&&!nade){gl.enable(gl.BLEND);draw(muzzleMesh,chain(M,mT(0,gunMesh(me.cur).muzzleY,gunMesh(me.cur).muzzle),mRZ(Math.random()*6)),.95,0);gl.disable(gl.BLEND)}
   VP=keep;
 }

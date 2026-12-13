@@ -9,3 +9,13 @@
 1. میزبان هات‌اسپات را روشن می‌کند و «ساخت بازی» را می‌زند.
 2. بقیه به همان شبکه وصل می‌شوند و «وصل شدن به بازی دوستان» را می‌زنند.
 3. بدون برنامه (مثلاً آیفون): آدرسی که در تالار میزبان نوشته شده را در مرورگر باز کنید.
+
+## مدل‌های سه‌بعدی
+
+سربازها، حرکت‌ها و اسلحه‌ها از بسته‌های رایگان [Quaternius](https://quaternius.com) با مجوز CC0 (مالکیت عمومی) هستند:
+
+- اسلحه‌ها: Ultimate Gun Pack و Toon Shooter Game Kit
+- آدمک‌ها: Ultimate Modular Characters (نیروی ویژه و Adventurer) به همراه حرکت‌هایشان
+- منبع فایل‌ها: [chibifire-stages/quaternius-stage](https://github.com/chibifire-stages/quaternius-stage) و فایل `soldier-swat.glb` از [McAtaajiAndongndou/inkbound](https://github.com/McAtaajiAndongndou/inkbound) (اصل: [poly.pizza](https://poly.pizza/m/Btfn3G5Xv4))
+
+فایل `web/models.js` با `tools/build_models.py` از روی آن‌ها ساخته شده است.
