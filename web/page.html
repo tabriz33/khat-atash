@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0c0d0f">
+<link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png">
+<title>خط آتش</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#0c0d0f;color:#eee;font-family:Vazirmatn,"Noto Naskh Arabic",Tahoma,sans-serif;touch-action:none}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+.screen{position:fixed;inset:0;overflow:auto;background:radial-gradient(120% 90% at 50% 0,#3a2a14,#0c0d0f 65%);padding:14px;z-index:20;touch-action:pan-y}
+.box{max-width:760px;margin:0 auto 10px;background:#000a;border:1px solid #e8a33d55;border-radius:10px;padding:12px}
+h1{text-align:center;color:#f0a830;font-size:40px;letter-spacing:1px;text-shadow:0 3px 0 #000}
+h3{color:#f0a830;font-size:15px;margin:6px 0}
+button{font:inherit;font-weight:700;background:#2b2d31;color:#eee;border:1px solid #666;border-radius:8px;padding:8px 14px;cursor:pointer}
+button.on,button.go{background:#e8931f;color:#111;border-color:#ffc266}
+button:disabled{opacity:.35}
+input[type=text]{font:inherit;background:#111;color:#fff;border:1px solid #888;border-radius:8px;padding:8px;text-align:center;width:100%;-webkit-user-select:text;user-select:text;touch-action:auto}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.cols{display:flex;gap:10px}.cols>div{flex:1;min-width:0}
+.tT{color:#ff9d45}.tC{color:#5db4ff}
+.url{direction:ltr;text-align:center;font:700 19px monospace;color:#ffd27a;-webkit-user-select:all;user-select:all}
+.hide{display:none!important}
+.startbar{position:sticky;bottom:-10px;justify-content:center;background:#140f08f5;border-color:#e8a33d}
+/* HUD */
+#hud{position:fixed;inset:0;z-index:5;pointer-events:none;direction:ltr;font-weight:700;text-shadow:0 1px 3px #000}
+.btn{position:absolute;pointer-events:auto;border-radius:50%;background:#0006;border:2px solid #ffffff66;display:flex;align-items:center;justify-content:center;transform:translate(-50%,-50%);text-align:center;line-height:1.2}
+.btn.act{background:#e8931f99;border-color:#ffc266}
+.btn svg{width:58%;height:58%;fill:#fff;pointer-events:none}
+.btn span{pointer-events:none}
+#b_joy{background:#0003}#knob{position:absolute;width:42%;height:42%;border-radius:50%;background:#ffffff77;left:29%;top:29%;pointer-events:none}
+#b_slots{border-radius:10px;gap:4px;background:none;border:0}
+#b_slots b{pointer-events:auto;background:#0008;border:1px solid #fff5;border-radius:8px;padding:6px 9px;font-size:12px;white-space:nowrap}
+#b_slots b.on{border-color:#ffc266;background:#e8931f88}
+.editing .btn{pointer-events:auto;border:2px dashed #ffc266;display:flex!important}
+#cross{position:absolute;left:50%;top:50%}
+#cross i{position:absolute;background:#5f5;box-shadow:0 0 2px #000}
+#hitm{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:34px;opacity:0}
+#top{position:absolute;top:4px;left:50%;transform:translateX(-50%);background:#0009;border-radius:8px;padding:2px 14px;white-space:nowrap;font-size:16px}
+#vit{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);background:#0007;border-radius:8px;padding:2px 14px;white-space:nowrap;font-size:18px;color:#ffd27a}
+#feed{position:absolute;top:6px;right:8px;text-align:right;font-size:12px}
+#feed div,#notes div{background:#0008;border-radius:6px;padding:1px 8px;margin-top:3px}
+#notes{position:absolute;top:34px;left:50%;transform:translateX(-50%);text-align:center;font-size:14px;direction:rtl;white-space:nowrap}
+#radar{position:absolute;top:6px;left:6px;border:2px solid #fff5;border-radius:8px;background:#0008}
+#banner{position:absolute;top:24%;width:100%;text-align:center;font-size:28px;direction:rtl;color:#ffc266}
+#prog{position:absolute;left:35%;width:30%;top:62%;height:10px;border:1px solid #fff;background:#0008}
+#prog i{display:block;height:100%;background:#ffc266}
+#flash,#dmg,#scope{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0}
+#flash{background:#fff}#dmg{box-shadow:inset 0 0 90px 30px #c00}
+#scope{background:radial-gradient(circle at 50% 50%,transparent 0 41vh,#000 42vh)}
+#scope:before,#scope:after{content:"";position:absolute;background:#000}
+#scope:before{left:50%;top:0;bottom:0;width:1px}#scope:after{top:50%;left:0;right:0;height:1px}
+.panel{position:fixed;inset:5% 8%;z-index:15;background:#111418f2;border:1px solid #e8a33d88;border-radius:12px;padding:10px;overflow:auto;touch-action:pan-y}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px}
+.grid button{font-size:13px;display:flex;flex-direction:column;align-items:center}
+.grid small{color:#9c9}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:3px 6px;border-bottom:1px solid #fff2;text-align:right}
+#ebar{position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:30;background:#000e;border:1px solid #ffc266;border-radius:10px;padding:6px;display:flex;gap:6px;white-space:nowrap;align-items:center;font-size:13px}
+#rotate{display:none;position:fixed;inset:0;z-index:50;background:#000;align-items:center;justify-content:center;text-align:center;font-size:24px;flex-direction:column}
+@media(orientation:portrait){.playing #rotate{display:flex}}
+#net{position:fixed;bottom:40px;left:20%;right:20%;background:#700e;border-radius:8px;padding:6px;text-align:center;z-index:40}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="scope"></div><div id="dmg"></div><div id="flash"></div>
+<div id="hud" class="hide">
+  <canvas id="radar" width="120" height="120"></canvas>
+  <div id="top"></div><div id="feed"></div><div id="notes"></div><div id="banner"></div>
+  <div id="cross"></div><div id="hitm">✕</div><div id="prog" class="hide"><i></i></div><div id="vit"></div>
+</div>
+<div id="menu" class="screen"></div>
+<div id="buy" class="panel hide"></div>
+<div id="board" class="panel hide"></div>
+<div id="opts" class="panel hide"></div>
+<div id="ebar" class="hide"></div>
+<div id="net" class="hide">📡 در حال وصل شدن به میزبان…</div>
+<div id="rotate"><div style="font-size:60px">📱↻</div>گوشی را افقی بگیر</div>
+<script>
+//__GAME__
+if(new URLSearchParams(location.search).get('host'))runHost();
+</script>
+</body>
+</html>

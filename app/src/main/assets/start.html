@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;background:radial-gradient(120% 90% at 50% 0,#4a3518,#0c0d0f 65%);color:#eee;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px;text-align:center}
+h1{color:#f0a830;font-size:44px;text-shadow:0 3px 0 #000}
+button,input{font:inherit;font-size:17px;border-radius:10px;padding:11px 18px;width:min(420px,92vw)}
+button{background:#e8931f;color:#111;border:0;font-weight:700}
+button.alt{background:#2b2d31;color:#eee;border:1px solid #777}
+input{background:#111;color:#fff;border:1px solid #888;text-align:center;direction:ltr}
+p{color:#c9bfa8;font-size:14px}
+#msg{color:#ff7b6b}
+</style></head><body>
+<h1>🔥 خط آتش</h1>
+<div id="msg"></div>
+<button onclick="Native.host()">📡 ساخت بازی (این گوشی میزبان است)</button>
+<p>اول هات‌اسپات را روشن کن، یا همه به یک وای‌فای وصل باشید.</p>
+<button class="alt" id="s" onclick="search()">🔎 وصل شدن به بازی دوستان</button>
+<div id="list"></div>
+<input id="ip" inputmode="decimal" placeholder="یا آدرس میزبان: 192.168.43.1">
+<button class="alt" onclick="Native.join(document.getElementById('ip').value.trim())">وصل شدن با آدرس</button>
+<script>
+const $=id=>document.getElementById(id);
+if(location.hash==='#fail')$('msg').textContent='به میزبان وصل نشد. هر دو گوشی روی یک وای‌فای باشند و داده موبایل و VPN خاموش باشد.';
+if(location.hash==='#port')$('msg').textContent='میزبان روشن نشد. برنامه را ببند و دوباره باز کن.';
+function search(){$('s').textContent='در حال جستجو…';$('s').disabled=true;$('list').innerHTML='';Native.search()}
+function found(list){
+  $('s').textContent='🔎 جستجوی دوباره';$('s').disabled=false;
+  if(!list.length){$('list').innerHTML='<p>بازی‌ای پیدا نشد. آدرسی را که روی صفحه میزبان است پایین بنویس.</p>';return}
+  for(const a of list){const b=document.createElement('button');b.textContent='ورود به بازی '+a;b.onclick=()=>Native.join(a);$('list').appendChild(b)}
+}
+</script></body></html>
