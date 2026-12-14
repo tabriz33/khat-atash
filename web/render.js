@@ -201,9 +201,18 @@ function draw(ms,model=I,alpha=1,lit=1){
 }
 
 /* ---------- آسمان و نقشه ---------- */
-function buildSky(){
+/* حال‌وهوای هر نقشه: مه، آسمان، کف، دیوارها، سقف و تزئینات */
+const THEMES={
+  desert:{fog:[.80,.76,.68],sky:[[.62,.73,.86],[.33,.52,.80]],floor:0,tint:[1,1,1],walls:[[1,[[1,.95,.9]]],[6,[[1,.93,.8],[.98,.82,.64],[.86,.9,.92]]]],base:[3,[.95,.82,.62]],trim:[6,[.8,.66,.5]],roof:[3,[.75,.68,.58]],decor:'town',out:'desert'},
+  steel:{fog:[.72,.74,.78],sky:[[.55,.62,.72],[.30,.40,.58]],floor:3,tint:[.93,.94,.96],walls:[[4,[[.95,.97,1]]]],base:[3,[.6,.62,.66]],trim:[4,[.5,.52,.56]],roof:[3,[.55,.57,.6]],decor:'steel',out:'steel'},
+  village:{fog:[.82,.80,.76],sky:[[.66,.78,.90],[.30,.50,.82]],floor:3,tint:[1.12,1,.84],walls:[[6,[[1,.80,.48],[.96,.62,.44],[1,.92,.70],[.90,.72,.55]]],[1,[[1,.82,.72]]]],base:[1,[.72,.66,.6]],trim:[8,[.55,.34,.2]],roof:[8,[.74,.32,.2]],decor:'town',out:'village'},
+  jungle:{fog:[.62,.72,.66],sky:[[.55,.74,.78],[.26,.48,.66]],floor:0,tint:[.66,.76,.56],walls:[[1,[[.66,.74,.60],[.74,.76,.64]]],[3,[[.70,.82,.62]]]],base:[3,[.45,.55,.36]],trim:[3,[.62,.70,.52]],roof:[3,[.42,.55,.30]],decor:'temple',out:'jungle'},
+  snow:{fog:[.80,.86,.93],sky:[[.68,.80,.94],[.36,.55,.84]],floor:6,tint:[1.02,1.12,1.3],walls:[[1,[[.72,1.12,1.6],[.86,1.2,1.55]]]],base:[6,[1.1,1.18,1.3]],trim:[6,[1.15,1.2,1.3]],roof:[6,[1.1,1.16,1.28]],decor:'ice',out:'snow'},
+};
+let skyOf='';
+function buildSky(T=THEMES.desert){
   const a=[],uv=[WHITE[0],WHITE[1]],R=150;
-  const col=t=>t<.06?FOG:t<.35?[.62,.73,.86]:[.33,.52,.80];
+  const col=t=>t<.06?T.fog:t<.35?T.sky[0]:T.sky[1];
   const rows=[-.2,0,.08,.2,.4,.7,1];
   for(let j=0;j<rows.length-1;j++)for(let i=0;i<20;i++){
     const P=(i,j)=>{const g=i/20*6.2832,t=rows[j]*1.5708;return[Math.cos(g)*Math.cos(t)*R,Math.sin(t)*R,Math.sin(g)*Math.cos(t)*R]};
@@ -231,20 +240,52 @@ function palm(a,x,z,h){
     tube(a,p,m,.04,.02,.42,.03,[.24,.42,.15],6,false);tube(a,m,e,.42,.03,.02,.01,[.29,.47,.17],6,false)}
   sphere(a,add(p,[0,-.15,0]),.3,.25,.3,[.5,.3,.12],8,6);
 }
+function cone(a,x,y,z,r,h,col,seg=8,tex=5){tube(a,[x,y,z],[x,y+h,z],r,r,.02,.02,col,seg,false,tex)}
+function scenery(a,out,m){ // دورنمای بیرون از نقشه
+  const W2=m.w*CELL,H2=m.h*CELL;
+  for(let i=0;i<44;i++){
+    const side=i%4,t=(Math.floor(i/4)+hash(i,1)*.6)/11,off=5+hash(i,2)*9;
+    const x=side<2?t*(W2+20)-10:side===2?-off:W2+off, z=side<2?(side?-off:H2+off):t*(H2+20)-10;
+    const w=2.5+hash(i,3)*3,h=5+hash(i,4)*7;
+    const ox=x+(side===2?w+1.5:side===3?-w-1.5:w),oz=z+(side===0?-w-1.5:side===1?w+1.5:0);
+    const house=tone=>{box(a,x-w,0,z-w,x+w,h,z+w,out==='steel'?4:6,tone);box(a,x-w-.15,h,z-w-.15,x+w+.15,h+.3,z+w+.15,3,mulv(tone,.8));
+      for(let y=2.2;y<h-1.4;y+=2.2)for(let k=-w+.8;k<w-.6;k+=1.7){const g=[.16,.2,.28];box(a,x+k,y,z-w-.03,x+k+.7,y+1.1,z+w+.03,5,g);box(a,x-w-.03,y,z+k,x+w+.03,y+1.1,z+k+.7,5,g)}};
+    if(out==='steel')house([.62,.66,.72]);
+    else if(out==='desert'){house([[1,.9,.72],[.92,.74,.55],[.85,.85,.8]][i%3]);
+      if(i%5===0){sphere(a,[x,h+.2,z],w*.75,w*.85,w*.75,[.2,.55,.6],14,8,.5,1);tube(a,[x,h+w*.82,z],[x,h+w*1.25,z],.07,.07,.02,.02,[.9,.75,.3],6)}
+      if(i%3===1)palm(a,ox,oz,6+hash(i,6)*2.5)}
+    else if(out==='village'){house([[1,.82,.52],[.95,.6,.42],[1,.93,.74]][i%3]);
+      tube(a,[x,h+.3,z],[x,h+.3+w*.55,z],w*1.5,w*1.5,.05,.05,[.72,.3,.18],4,false,8);
+      if(i%3===1){tube(a,[ox,0,oz],[ox,1.2,oz],.16,.16,.16,.16,[.35,.24,.14],6);sphere(a,[ox,4.4,oz],.8,3.4,.8,[.16,.32,.18],10,8)}
+      if(i===6){box(a,x-1.5,h,z-1.5,x+1.5,h+7,z+1.5,6,[.95,.86,.66]);cone(a,x,h+7,z,2.4,3,[.72,.3,.18],4,8)}}
+    else if(out==='jungle'){
+      if(i%7===2)for(let k=0;k<5;k++){const q=w+2-k*.9;box(a,x-q,k*1.8,z-q,x+q,(k+1)*1.8,z+q,1,mulv([.7,.76,.6],1-k*.03))}
+      else for(let k=0;k<2;k++){const tx=x+(hash(i,k+7)-.5)*5,tz=z+(hash(i,k+9)-.5)*5,th=4+hash(i,k+11)*4;
+        tube(a,[tx,0,tz],[tx,th,tz],.35,.35,.22,.22,[.4,.3,.18],6);
+        for(const[dx,dy,dz,q]of[[0,.6,0,2],[1.1,0,.4,1.3],[-1,.1,-.5,1.4]])sphere(a,[tx+dx,th+dy,tz+dz],q,q*.8,q,[.2+hash(i,k)*.1,.45,.16],9,6)}}
+    else{ // برف: کوه و کاج
+      if(i%3===0){const r=w*3,mh=h*1.9,far=[x+(side===2?-14:side===3?14:0),0,z+(side===0?14:side===1?-14:0)];
+        cone(a,far[0],0,far[2],r,mh,[.52,.6,.74],7);cone(a,far[0],mh*.62,far[2],r*.39,mh*.385,[1.15,1.2,1.3],7)}
+      else{tube(a,[ox,0,oz],[ox,1,oz],.2,.2,.2,.2,[.35,.24,.14],6);
+        for(let k=0;k<3;k++){cone(a,ox,.9+k*1.1,oz,1.6-k*.35,2,[.14,.34,.27],8);cone(a,ox,2+k*1.1,oz,.7-k*.14,.95,[1.1,1.15,1.25],8)}}}
+  }
+}
 function buildStatic(){
-  const a=[],m=world,anbar=m.k==='anbar',H=4;
+  const a=[],m=world,H=4,Th=THEMES[(MAPS[m.k]||{}).theme]||THEMES.desert,decor=Th.decor,anbar=decor==='steel';
+  if(skyOf!==Th){skyOf=Th;FOG.splice(0,3,...Th.fog);gl.uniform3fv(loc.Ufog,FOG);if(skyMesh)gl.deleteBuffer(skyMesh.b);buildSky(Th)}
+  if(worldMesh)gl.deleteBuffer(worldMesh.b);
   const ch=(x,z)=>(m.g[z]||'')[x]||'#', open=(x,z)=>ch(x,z)!=='#';
   // سایه‌ی پای دیوارها و جعبه‌ها
   const ao=(px,pz)=>{let near=0;for(const[dx,dz]of[[-.3,-.3],[.3,-.3],[-.3,.3],[.3,.3]]){const c=ch(Math.floor((px+dx)/CELL),Math.floor((pz+dz)/CELL));if(c!=='.')near+=c==='#'?1:.8}return 1-near*.13};
   for(let z=0;z<m.h;z++)for(let x=0;x<m.w;x++){
     const X=x*CELL,Z=z*CELL,c=ch(x,z);
     if(c!=='#'){
-      let tint=anbar?[.93,.94,.96]:[1,1,1];
-      for(const k in m.sites){const s=m.sites[k];if(x>=s[0]&&x<=s[2]&&z>=s[1]&&z<=s[3])tint=(x===s[0]||x===s[2]||z===s[1]||z===s[3])?[1.1,.62,.42]:[.93,.88,.8]}
+      let tint=Th.tint;
+      for(const k in m.sites){const s=m.sites[k];if(x>=s[0]&&x<=s[2]&&z>=s[1]&&z<=s[3])tint=(x===s[0]||x===s[2]||z===s[1]||z===s[3])?[1.1,.62,.42]:mulv(Th.tint,.9)}
       const v=.94+hash(x,z)*.1;
       for(let i=0;i<2;i++)for(let j=0;j<2;j++){const x0=X+i,x1=x0+1,z0=Z+j,z1=z0+1;
         const P=[[x0,0,z1],[x1,0,z1],[x1,0,z0],[x0,0,z0]],cols=P.map(p=>mulv(tint,ao(p[0],p[2])*v));
-        const[u,vv,s]=UV(anbar?3:0),uvs=[[u+s*i/2,vv+s*(j+1)/2],[u+s*(i+1)/2,vv+s*(j+1)/2],[u+s*(i+1)/2,vv+s*j/2],[u+s*i/2,vv+s*j/2]];
+        const[u,vv,s]=UV(Th.floor),uvs=[[u+s*i/2,vv+s*(j+1)/2],[u+s*(i+1)/2,vv+s*(j+1)/2],[u+s*(i+1)/2,vv+s*j/2],[u+s*i/2,vv+s*j/2]];
         for(const q of[0,1,2,0,2,3])vert(a,P[q],uvs[q],cols[q],[0,1,0]);}
       if(c==='c'||c==='C'){
         const h=BOXH[c],barrels=hash(x,z,3)<.3;
@@ -252,8 +293,8 @@ function buildStatic(){
         else{crate(a,X+.15,0,Z+.15,X+1.85,1.1,Z+1.85);if(c==='C')crate(a,X+.19,1.1,Z+.19,X+1.81,h,Z+1.81)}
       }
     }else{
-      const style=anbar?4:(hash(x>>2,z>>2,1)<.5?1:6);
-      const tone=anbar?[.95,.97,1]:style===6?[[1,.93,.8],[.98,.82,.64],[.86,.9,.92]][Math.floor(hash(x>>2,z>>2,2)*3)]:[1,.95,.9];
+      const[style,tones]=Th.walls[Math.floor(hash(x>>2,z>>2,1)*Th.walls.length)];
+      const tone=tones[Math.floor(hash(x>>2,z>>2,2)*tones.length)];
       const dirs=[[0,1],[0,-1],[1,0],[-1,0]].filter(([dx,dz])=>open(x+dx,z+dz)&&x+dx>=0&&z+dz>=0&&x+dx<m.w&&z+dz<m.h);
       for(const[dx,dz]of dirs){
         // مختصات روی دیوار: u در طول، d فاصله از دیوار
@@ -262,14 +303,23 @@ function buildStatic(){
         const panel=(u0,u1,y0,y1,d,tex,col)=>{quad(a,P(u0,y0,d),P(u1,y0,d),P(u1,y1,d),P(u0,y1,d),tex,col);
           if(d>.02){quad(a,P(u0,y1,d),P(u1,y1,d),P(u1,y1,0),P(u0,y1,0),tex,col);quad(a,P(u0,y0,0),P(u0,y0,d),P(u0,y1,d),P(u0,y1,0),tex,col);quad(a,P(u1,y0,d),P(u1,y0,0),P(u1,y1,0),P(u1,y1,d),tex,col)}};
         for(const[y0,y1,k0,k1]of[[0,2,.62,1],[2,H,1,1.04]])quad(a,P(0,y0),P(2,y0),P(2,y1),P(0,y1),style,tone,[mulv(tone,k0),mulv(tone,k0),mulv(tone,k1),mulv(tone,k1)]);
-        panel(0,2,0,.3,.06,3,anbar?[.6,.62,.66]:[.95,.82,.62]);
-        panel(0,2,H-.22,H+.06,.13,anbar?4:6,anbar?[.5,.52,.56]:[.8,.66,.5]);
+        panel(0,2,0,.3,.06,...Th.base);
+        panel(0,2,H-.22,H+.06,.13,...Th.trim);
         const r=hash(x*5+dx,z*5+dz,7);
         if(anbar){
           if(r<.12){panel(.45,1.55,2.3,3.2,.03,5,[.12,.17,.22]);panel(.98,1.02,2.3,3.2,.05,5,[.5,.5,.5]);panel(.45,1.55,2.73,2.77,.05,5,[.5,.5,.5])}
           else if(r<.22)tube(a,P(.3,0,.1),P(.3,H,.1),.06,.06,.06,.06,[.7,.35,.2],8);
           else if(r<.3){panel(.6,1.4,1.3,2.1,.05,5,[.95,.75,.15]);panel(.92,1.08,1.5,1.95,.065,5,[.1,.1,.1]);panel(.92,1.08,1.38,1.46,.065,5,[.1,.1,.1])}
           if(hash(x+dx,z+dz,9)<.25)tube(a,P(0,3.45,.14),P(2,3.45,.14),.09,.09,.09,.09,[.55,.6,.62],8);
+        }else if(decor==='temple'){ // پیچک، ستون و سنگ‌نگاره
+          if(r<.2){for(let v=0;v<4;v++){const u=.25+v*.45+hash(x,z,v)*.2,end=H-.8-hash(z,x,v)*2.4;
+              tube(a,P(u,H,.08),P(u+.1,end,.08),.025,.025,.012,.012,[.2,.42,.12],5);
+              for(let y=H-.3;y>end;y-=.42)sphere(a,P(u+(hash(v,y*9)-.5)*.25,y,.1),.11,.08,.11,[.24,.52,.16],6,4)}}
+          else if(r<.3){panel(.55,1.45,1.1,2.6,.04,3,[.55,.6,.45]);panel(.68,1.32,1.25,2.45,.07,1,[.8,.72,.45]);panel(.9,1.1,1.65,2.05,.1,5,[.25,.6,.55])}
+          else if(r<.4){tube(a,P(1,0,.12),P(1,H,.12),.24,.24,.2,.2,[.66,.7,.56],10,true,3);panel(.66,1.34,0,.45,.36,3,[.6,.66,.5]);panel(.66,1.34,H-.5,H-.2,.36,3,[.6,.66,.5])}
+        }else if(decor==='ice'){ // قندیل و برف پای دیوار
+          if(r<.35)for(let v=0;v<6;v++){const u=.2+v*.32,len=.25+hash(x+v,z)*.6;tube(a,P(u,H-.2,.14),P(u,H-.2-len,.14),.07,.07,.005,.005,[.85,1,1.2],6,false)}
+          if(r>.6)for(let v=0;v<4;v++)sphere(a,P(.3+v*.47,0,.1),.42,.22+hash(v,x+z)*.14,.32,[1.1,1.16,1.28],8,5,.5,1,6);
         }else{
           if(r<.16){const sc=hash(x,z,8)<.5?[.25,.5,.62]:[.35,.52,.3];
             panel(.55,1.45,1.55,2.85,.025,5,[.13,.12,.14]);panel(.98,1.02,1.55,2.85,.04,5,[.6,.5,.35]);panel(.48,1.52,1.45,1.55,.14,6,[.85,.75,.6]);panel(.48,1.52,2.85,2.98,.09,8,WOOD);
@@ -283,21 +333,18 @@ function buildStatic(){
           else if(r<.4){panel(.55,1.45,1.2,2.5,.02,6,[.95,.92,.85]);panel(.65,1.35,1.95,2.3,.03,5,[.65,.15,.1]);for(const y of[1.45,1.62,1.79])panel(.68,1.32,y,y+.05,.03,5,[.2,.18,.16])}
         }
       }
-      if(dirs.length)quad(a,[X,H,Z+CELL],[X+CELL,H,Z+CELL],[X+CELL,H,Z],[X,H,Z],3,[.75,.68,.58]);
+      if(dirs.length)quad(a,[X,H,Z+CELL],[X+CELL,H,Z+CELL],[X+CELL,H,Z],[X,H,Z],...Th.roof);
     }
   }
-  // دورنما: ساختمان‌ها، گنبدها و نخل‌ها بیرون از نقشه
-  const W2=m.w*CELL,H2=m.h*CELL;
-  quad(a,[-60,-.05,H2+60],[W2+60,-.05,H2+60],[W2+60,-.05,-60],[-60,-.05,-60],anbar?3:0,[.8,.78,.74]);
-  for(let i=0;i<44;i++){
-    const side=i%4,t=(Math.floor(i/4)+hash(i,1)*.6)/11,off=5+hash(i,2)*9;
-    const x=side<2?t*(W2+20)-10:side===2?-off:W2+off, z=side<2?(side?-off:H2+off):t*(H2+20)-10;
-    const w=2.5+hash(i,3)*3,h=5+hash(i,4)*7,tone=anbar?[.62,.66,.72]:[[1,.9,.72],[.92,.74,.55],[.85,.85,.8]][i%3];
-    box(a,x-w,0,z-w,x+w,h,z+w,anbar?4:6,tone);box(a,x-w-.15,h,z-w-.15,x+w+.15,h+.3,z+w+.15,3,mulv(tone,.8));
-    for(let y=2.2;y<h-1.4;y+=2.2)for(let k=-w+.8;k<w-.6;k+=1.7){const g=[.16,.2,.28];box(a,x+k,y,z-w-.03,x+k+.7,y+1.1,z+w+.03,5,g);box(a,x-w-.03,y,z+k,x+w+.03,y+1.1,z+k+.7,5,g)}
-    if(!anbar&&i%5===0){sphere(a,[x,h+.2,z],w*.75,w*.85,w*.75,[.2,.55,.6],14,8,.5,1);tube(a,[x,h+w*.82,z],[x,h+w*1.25,z],.07,.07,.02,.02,[.9,.75,.3],6)}
-    if(!anbar&&i%3===1)palm(a,x+(side===2?w+1.5:side===3?-w-1.5:w),z+(side===0?-w-1.5:side===1?w+1.5:0),6+hash(i,6)*2.5);
+  for(const[x0,z0,x1,z1]of MAPS[m.k].water||[]){ // حوض کم‌عمق با لبه‌ی سنگی
+    const A=x0*CELL,B=z0*CELL,C=(x1+1)*CELL,D=(z1+1)*CELL;
+    for(let x=A;x<C;x++)for(let z=B;z<D;z++){const k=.8+hash(x,z)*.35;quad(a,[x,.02,z+1],[x+1,.02,z+1],[x+1,.02,z],[x,.02,z],5,[.14*k,.44*k,.52*k])}
+    for(const[p,q,r,t]of[[A-.15,B-.15,C+.15,B+.1],[A-.15,D-.1,C+.15,D+.15],[A-.15,B+.1,A+.1,D-.1],[C-.1,B+.1,C+.15,D-.1]])box(a,p,0,q,r,.09,t,3,[.6,.66,.5]);
   }
+  // دورنما
+  const W2=m.w*CELL,H2=m.h*CELL;
+  quad(a,[-60,-.05,H2+60],[W2+60,-.05,H2+60],[W2+60,-.05,-60],[-60,-.05,-60],Th.floor,mulv(Th.tint,.8));
+  scenery(a,Th.out,m);
   worldMesh=mesh(a);
 }
 
@@ -380,7 +427,7 @@ function viewModel(dt,asp){
   const rl=reloadT>0?Math.sin(Math.min(1,1-reloadT/W[me.cur].rel)*Math.PI):0;
   const knife=me.cur==='knife',nade=isNade(me.cur),cat=(W[me.cur]||{}).cat;
   const sw=knife?kick:0, draw0=clamp(shotCd>0&&!kick?shotCd*2:0,0,.5);
-  const x=(scoped?.02:cat==='pistol'?.12:.15)+bx+swayX-sw*.08, y=(scoped?-.14:-.19)-by-rl*.14+swayY-draw0*.2, z=(cat==='pistol'||knife||nade?-.52:-.50)+(knife?-sw*.22:kick*.045);
+  const x=(scoped?0:cat==='pistol'?.12:.15)+bx+swayX-sw*.08, y=(scoped?-.215:-.19)-by-rl*.14+swayY-draw0*.2, z=(cat==='pistol'||knife||nade?-.52:-.50)+(knife?-sw*.22:kick*.045);
   const M=chain(mT(x,y,z),mRY(scoped?0:.07+sw*.7),mRX(rl*.55+(knife?.45-sw*.9:kick*.07)),mRZ(rl*.35+(knife?.35:0)));
   gl.clear(gl.DEPTH_BUFFER_BIT);
   const keep=VP;VP=perspective(1.0,asp);

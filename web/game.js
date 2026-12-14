@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('fire_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('fire_'+k,JSON.stringify(v))}catch(e){}}};
-const CELL=2, TEAM={T:'مهاجم',C:'پلیس'}, MAPNAME={bazaar:'بازار',anbar:'انبار'};
+const CELL=2, TEAM={T:'مهاجم',C:'پلیس'}, MAPNAME={kavir:'کویر',dehkade:'دهکده',mabad:'معبد',yakh:'یخ‌زار',bazaar:'بازار',anbar:'انبار'};
 let key=store.get('key'); if(!key){key=Math.random().toString(36).slice(2)+Date.now();store.set('key',key)}
 let name=store.get('name',''), ws=null, W={}, ITEMS={}, MAPS={}, myId=0, lobby=null, playing=false, mode='bomb';
 const opt=Object.assign({sens:1,scopeSens:.5,vol:.7,quality:1,autofire:false,opacity:.75},store.get('opt',{}));
@@ -156,7 +156,7 @@ const fullAmmo=w=>({m:W[w].mag,r:W[w].res});
 const am=w=>ammo[w]||(ammo[w]=fullAmmo(w));
 const isNade=w=>w==='he'||w==='flash'||w==='smoke';
 function equip(w){if(!w)return;me.cur=w;reloadT=0;shotCd=Math.max(shotCd,.25);setScope(false);drawSlots();drawVit();beep(.08,300,.05)}
-function setScope(on){scoped=on&&!!(W[me.cur]||{}).zoom;$('#scope').style.opacity=scoped&&W[me.cur].zoom>=3?1:0;$('#cross').style.display=scoped&&W[me.cur].zoom>=3?'none':''}
+function setScope(on){const z=(W[me.cur]||{}).zoom||0;scoped=on&&!!z;$('#scope').style.opacity=scoped&&z>=3?1:0;$('#sight').style.opacity=scoped&&z<3?1:0;$('#cross').style.display=scoped?'none':''}
 function reload(){const w=W[me.cur];if(!w||!w.mag||reloadT>0)return;const a=am(me.cur);if(a.m>=w.mag||a.r<=0)return;reloadT=w.rel;setScope(false);beep(.15,200,.08);drawVit()}
 function throwNade(k){
   if(!me.alive||me.nades[k]<=0)return;

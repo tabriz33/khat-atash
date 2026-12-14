@@ -66,8 +66,8 @@ function createHost(DATA, send, now = () => performance.now() / 1000) {
 
   const G = {
     players: new Map(), nextId: 1,
-    set: { map: 'bazaar', mode: 'bomb', diff: 'normal', rounds: 8, botsT: 2, botsC: 3 },
-    phase: 'lobby', world: new World('bazaar'), score: { T: 0, C: 0 }, lose: { T: 0, C: 0 }, timer: 0, round: 0,
+    set: { map: 'kavir', mode: 'bomb', diff: 'normal', rounds: 8, botsT: 2, botsC: 3 },
+    phase: 'lobby', world: new World('kavir'), score: { T: 0, C: 0 }, lose: { T: 0, C: 0 }, timer: 0, round: 0,
     bomb: null, nades: [], drops: new Map(), smokes: [], supplies: [], nextDrop: 1, swapped: false, site: 'A', urls: [],
 
     all() { return [...this.players.values()]; },

@@ -11,6 +11,7 @@ const DEF={joy:['حرکت',.14,.72,34],fire:['تیر',.87,.66,19],fire2:['تیر
  buy:['خرید',.20,.30,11],score:['امتیاز',.28,.10,9],menu:['تنظیم',.72,.10,9],slots:['اسلحه‌ها',.50,.84,9]};
 const TXT={use:'💣',nade:'🧨',buy:'🛒',score:'📊',menu:'⚙️',fire2:ICON.fire,joy:'<div id="knob"></div>',slots:''};
 let layout=store.get('layout',{}), editing=false, sel=null;
+if(!store.get('glass',0)){opt.opacity=.9;store.set('opt',opt);store.set('glass',1)}
 const L=id=>layout[id]||(layout[id]={x:DEF[id][1],y:DEF[id][2],s:DEF[id][3]});
 const hud=$('#hud'), btn={};
 for(const id in DEF){const e=document.createElement('div');e.className='btn';e.id='b_'+id;e.dataset.id=id;e.innerHTML=ICON[id]||`<span>${TXT[id]}</span>`;if(id==='joy')e.innerHTML=TXT.joy;hud.appendChild(e);btn[id]=e}
@@ -49,7 +50,10 @@ addEventListener('pointerdown',e=>{
   if(e.target.closest('.panel,.screen,#ebar'))return;
   e.preventDefault();
   const b=buttonAt(e);
-  if(editing){const el=b&&b.closest('.btn');if(el){sel=el.dataset.id;touches.set(e.pointerId,{type:'edit',id:sel});drawEbar()}return}
+  if(editing){
+    const first=[...touches.values()].find(t=>t.type==='edit');
+    if(first){const l=L(first.id);first.type='pinch';touches.set(e.pointerId,{type:'pinch2',first,d0:Math.hypot(e.clientX-first.x,e.clientY-first.y)||1,s0:l.s,x:e.clientX,y:e.clientY});return}
+    const el=b&&b.closest('.btn');if(el){sel=el.dataset.id;touches.set(e.pointerId,{type:'edit',id:sel,x:e.clientX,y:e.clientY,dx:el.offsetLeft*(sel==='slots'?el.style.zoom||1:1)-e.clientX,dy:el.offsetTop*(sel==='slots'?el.style.zoom||1:1)-e.clientY});markSel()}return}
   if(e.pointerType==='mouse'&&!b){cv.requestPointerLock&&cv.requestPointerLock();trigger=e.button===0;if(e.button===2)setScope(!scoped);return}
   const t={x:e.clientX,y:e.clientY,type:'look'};
   if(b&&b.dataset.w){equip(b.dataset.w);return}
@@ -77,7 +81,9 @@ addEventListener('pointerdown',e=>{
 addEventListener('pointermove',e=>{
   if(document.pointerLockElement===cv){look(e.movementX*.5,e.movementY*.5);return}
   const t=touches.get(e.pointerId);if(!t)return;
-  if(t.type==='edit'){const l=L(t.id);l.x=clamp(e.clientX/innerWidth,.03,.97);l.y=clamp(e.clientY/innerHeight,.05,.95);place();return}
+  if(t.type==='edit'){t.x=e.clientX;t.y=e.clientY;const l=L(t.id);l.x=clamp((e.clientX+t.dx)/innerWidth,.03,.97);l.y=clamp((e.clientY+t.dy)/innerHeight,.05,.95);place();return}
+  if(t.type==='pinch'){t.x=e.clientX;t.y=e.clientY;return}
+  if(t.type==='pinch2'){t.x=e.clientX;t.y=e.clientY;resize(t.first.id,t.s0*Math.hypot(t.x-t.first.x,t.y-t.first.y)/t.d0);return}
   if(t.type==='joy')return joyMove(t,e.clientX,e.clientY);
   look(e.clientX-t.x,e.clientY-t.y);t.x=e.clientX;t.y=e.clientY;
 });
@@ -99,15 +105,27 @@ addEventListener('keydown',e=>{if(!playing||e.repeat)return;keys[e.code]=true;
   if(e.code==='KeyE')send({t:'use',on:true});if(e.code==='Digit1'&&me.primary)equip(me.primary);if(e.code==='Digit2'&&me.secondary)equip(me.secondary);if(e.code==='Digit3')equip('knife')});
 addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyE')send({t:'use',on:false})});
 
-/* ویرایش چیدمان */
+/* ویرایش چیدمان: کشیدن برای جابه‌جایی؛ دو انگشت روی دکمه، نوار لغزنده یا + و − برای اندازه */
+const clampSize=(id,v)=>clamp(Math.round(v*10)/10,6,id==='slots'?18:50);
 function edit(on){editing=on;closePanels();hud.classList.toggle('editing',on);$('#ebar').classList.toggle('hide',!on);sel=sel||'fire';
-  trigger=false;input.jx=input.jy=0;touches.clear();if(on)drawEbar();else{store.set('layout',layout);store.set('opt',opt)}}
+  trigger=false;input.jx=input.jy=0;touches.clear();if(on){for(const id in btn)btn[id].style.display='';drawEbar()}else{for(const id in btn)btn[id].classList.remove('sel');store.set('layout',layout);store.set('opt',opt)}}
+function markSel(){
+  for(const id in btn)btn[id].classList.toggle('sel',id===sel);
+  const n=$('#ename'),r=$('#esize');if(n)n.textContent=DEF[sel][0];if(r){r.max=sel==='slots'?18:50;r.value=L(sel).s}
+}
+function resize(id,v){L(id).s=clampSize(id,v);place();markSel()}
 function drawEbar(){
-  $('#ebar').innerHTML=`<span>دکمه‌ها را بکش · <b>${DEF[sel][0]}</b></span><button data-k="-">➖</button><button data-k="+">➕</button>
-   <button data-k="o">شفافیت ${Math.round(opt.opacity*100)}٪</button><button data-k="r">پیش‌فرض</button><button class="go" data-k="ok">ذخیره ✔</button>`;
-  $('#ebar').querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.k,l=L(sel);
-    if(k==='-')l.s=Math.max(6,l.s-1);if(k==='+')l.s=Math.min(50,l.s+1);if(k==='o')opt.opacity=opt.opacity>=1?.35:Math.min(1,+(opt.opacity+.13).toFixed(2));
-    if(k==='r'){layout={};opt.opacity=.75}if(k==='ok')return edit(false);place();drawEbar()});
+  $('#ebar').innerHTML=`<div class="row">دکمه را لمس کن و بکش · انتخاب‌شده: <b id="ename" style="color:#e0cb52"></b></div>
+   <div class="row"><span>اندازه</span><button data-k="-">➖</button><input id="esize" type="range" min="6" max="50" step="1"><button data-k="+">➕</button></div>
+   <div class="row"><button data-k="all-">همه کوچک‌تر</button><button data-k="all+">همه بزرگ‌تر</button><button data-k="o">شفافیت ${Math.round(opt.opacity*100)}٪</button><button data-k="r">پیش‌فرض</button><button class="go" data-k="ok">ذخیره ✔</button></div>`;
+  $('#esize').oninput=e=>resize(sel,+e.target.value);
+  $('#ebar').querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;
+    if(k==='-')resize(sel,L(sel).s-2);if(k==='+')resize(sel,L(sel).s+2);
+    if(k==='all-'||k==='all+'){for(const id in DEF)L(id).s=clampSize(id,L(id).s*(k==='all+'?1.1:1/1.1));place();markSel()}
+    if(k==='o'){opt.opacity=opt.opacity>=1?.35:Math.min(1,+(opt.opacity+.13).toFixed(2));place();drawEbar()}
+    if(k==='r'){layout={};opt.opacity=.9;place();drawEbar()}
+    if(k==='ok')edit(false)});
+  markSel();
 }
 
 /* پنل‌ها */
@@ -203,9 +221,10 @@ function drawMenu(){
   const nums=[0,1,2,3,4,5].map(n=>[n,n]);
   m.innerHTML=`<h1>🔥 خط آتش</h1>
   <div class="box"><h3>دوستان به همین وای‌فای / هات‌اسپات وصل شوند. در برنامه «وصل شدن» را بزنند، یا این آدرس را در مرورگر باز کنند:</h3>${lobby.urls.map(u=>`<div class="url">${esc(u)}</div>`).join('')||'<div>آدرس پیدا نشد. هات‌اسپات را روشن کن و صبر کن.</div>'}</div>
+  <div class="box"><h3>نقشه</h3>${opts('map',Object.entries(MAPNAME))}</div>
   <div class="box cols">${['C','T'].map(t=>`<div><h3 class="t${t}">تیم ${TEAM[t]}</h3>${lobby.players.filter(p=>p.team===t).map(p=>`<div>${esc(p.name)}${p.id===lobby.you?' (تو)':''}${p.on?'':' ⚠️'}</div>`).join('')}
      <div class="row"><button data-team="${t}" class="${mine.team===t?'on':''}">${mine.team===t?'✔ تیم من':'می‌روم این تیم'}</button></div></div>`).join('')}</div>
-  <div class="box"><h3>نقشه</h3>${opts('map',Object.entries(MAPNAME))}<h3>حالت</h3>${opts('mode',[['bomb','💣 بمب‌گذاری'],['dm','⚔️ تیم‌به‌تیم (زنده شدن دوباره)']])}
+  <div class="box"><h3>حالت</h3>${opts('mode',[['bomb','💣 بمب‌گذاری'],['dm','⚔️ تیم‌به‌تیم (زنده شدن دوباره)']])}
     <h3>راند لازم برای برد</h3>${opts('rounds',[[5,5],[8,8],[13,13]])}<h3>بات در تیم پلیس</h3>${opts('botsC',nums)}<h3>بات در تیم مهاجم</h3>${opts('botsT',nums)}
     <h3>سختی بات</h3>${opts('diff',[['easy','آسان'],['normal','متوسط'],['hard','سخت']])}</div>
   <div class="box row startbar">${h?'<button class="go" id="start" style="font-size:20px;padding:10px 40px">▶ شروع بازی</button>':lobby.running?'بازی در حال اجراست…':'منتظر شروع میزبان…'}<button id="rename">تغییر اسم</button></div>`;
