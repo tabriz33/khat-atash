@@ -1,4 +1,4 @@
-# خط آتش 🔥
+# COUNTERMAN
 
 بازی تیراندازی تیمی آفلاین برای اندروید، روی وای‌فای یا هات‌اسپات.
 
@@ -23,3 +23,6 @@
 - منبع فایل‌ها: [chibifire-stages/quaternius-stage](https://github.com/chibifire-stages/quaternius-stage) و فایل `soldier-swat.glb` از [McAtaajiAndongndou/inkbound](https://github.com/McAtaajiAndongndou/inkbound) (اصل: [poly.pizza](https://poly.pizza/m/Btfn3G5Xv4))
 
 فایل `web/models.js` با `tools/build_models.py` از روی آن‌ها ساخته شده است.
+
+## Credits
+3D models (CC0) come from the public repo JedBorseth/shooter: Stein Games "Free Classic Weapons Pack", 3dmodelscc0 M4A1, MakeHuman soldier, Quaternius animations. Maps, menu and icon are original; this game is not affiliated with Valve or Activision.

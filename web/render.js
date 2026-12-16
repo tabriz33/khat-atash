@@ -16,11 +16,11 @@ function initGL(){
       vec3 light=vec3(.40,.41,.47)+vec3(.62,.56,.45)*sun+vec3(.10,.12,.16)*sky;
       vc=c*mix(vec3(1.),light,lit);
       f=clamp((gl_Position.w-22.)/80.,0.,.8)*lit;}`));
-  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`precision mediump float;uniform sampler2D s;uniform vec3 fog;uniform float a;varying vec2 vu;varying vec3 vc;varying float f;
-    void main(){gl_FragColor=vec4(mix(texture2D(s,vu).rgb*vc,fog,f),a);}`));
+  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`precision mediump float;uniform sampler2D s;uniform vec3 fog;uniform vec3 tn;uniform float a;varying vec2 vu;varying vec3 vc;varying float f;
+    void main(){gl_FragColor=vec4(mix(texture2D(s,vu).rgb*vc*tn,fog,f),a);}`));
   gl.linkProgram(pr);gl.useProgram(pr);
   for(const k of['p','u','c','n']){loc[k]=gl.getAttribLocation(pr,k);gl.enableVertexAttribArray(loc[k])}
-  for(const k of['m','w','lit','a','fog'])loc['U'+k]=gl.getUniformLocation(pr,k);
+  for(const k of['m','w','lit','a','fog','tn'])loc['U'+k]=gl.getUniformLocation(pr,k);
   gl.uniform3fv(loc.Ufog,FOG);
   makeAtlas();gl.enable(gl.DEPTH_TEST);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   const s=[];sphere(s,[0,0,0],1,1,1,[1,1,1],12,8);ballMesh=mesh(s);
@@ -113,70 +113,126 @@ function extrude(a,pts,hw,col,x=0){
     const A=P(i,-1),B=P(j,-1),C=P(j,1),D=P(i,1),c=shade(1.12);for(const v of[A,B,C,A,C,D])vert(a,v,uv,c,n)}
 }
 
-/* ---------- مدل‌های آماده (Quaternius، مجوز CC0)؛ ساخته‌شده با tools/build_models.py ---------- */
-const DARK=[.14,.15,.17],WOOD=[.52,.27,.10];
+/* ---------- مدل‌های آماده (CC0)؛ ساخته‌شده با tools/build_v4.py ---------- */
+const DARK=[.14,.15,.17],WOOD=[.52,.27,.10],ONE=[1,1,1];
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer;
 const lazy={};
 const once=(k,f)=>lazy[k]||(lazy[k]=f());
 const FRAMES=()=>once('frames',()=>new Float32Array(bytes(MODELS.frames)));
-
-/* اسلحه: لوله رو به -z، مبدأ روی دسته */
-function gunMesh(w){
-  return once('gun:'+w,()=>{
-    const src=w==='flash'||w==='smoke'?'he':MODELS.guns[w]?w:'knife', g=MODELS.guns[src];
-    const P=new Int16Array(bytes(g.pos)),N=new Int8Array(bytes(g.nrm)),C=new Uint8Array(bytes(g.col));
-    const pal=g.palette.map(c=>{const v=c.map(x=>x/255);
-      if(w!==src&&v[1]>v[0]*1.05&&v[1]>v[2]){const q=w==='flash'?.72:.45;return[q,q,q*1.04]}return v});
-    const a=[],uv=[WHITE[0],WHITE[1]];
-    for(let i=0;i<C.length;i++)for(let k=0;k<3;k++){const j=(i*3+k)*3;
-      vert(a,[P[j]/16384,P[j+1]/16384,P[j+2]/16384],uv,pal[C[i]],[N[j]/127,N[j+1]/127,N[j+2]/127])}
-    let[my,mz]=g.muzzle;
-    if(w==='usp'){tube(a,[0,my,mz],[0,my,mz-.13],.018,.018,.018,.018,DARK,10);mz-=.13}
-    if(w==='m249'){box(a,-.055,-.15,-.27,.055,-.02,-.13,5,[.19,.23,.14]);tube(a,[0,my,mz],[0,my,mz-.05],.02,.02,.02,.02,DARK,8)}
-    const m=mesh(a);m.muzzle=mz;m.muzzleY=my;return m;
+/* بافت‌ها (JPEG داخل برنامه) فقط وقتی لازم شدند بار می‌شوند */
+function glTex(i){
+  return once('tex'+i,()=>{
+    const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([110,110,110,255]));
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    const im=new Image();im.onload=()=>{gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,im);gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);const e=gl.getExtension('EXT_texture_filter_anisotropic');if(e)gl.texParameterf(gl.TEXTURE_2D,e.TEXTURE_MAX_ANISOTROPY_EXT,4)};
+    im.src='data:image/jpeg;base64,'+MODELS.tex[i];return t;
   });
-}
-
-/* ---------- آدمک‌ها: مش استخوان‌دار که هر فریمِ حرکتش یک بار حساب و نگه داشته می‌شود ---------- */
-function charData(team){
-  return once('char:'+team,()=>{
-    const c=MODELS.chars[team];
-    return{pos:new Int16Array(bytes(c.pos)),nrm:new Int8Array(bytes(c.nrm)),col:new Uint8Array(bytes(c.col)),
-      jnt:new Uint8Array(bytes(c.jnt)),wgt:new Uint8Array(bytes(c.wgt)),idx:new Uint16Array(bytes(c.idx)),pal:c.palette.map(v=>v.map(x=>x/255))};
-  });
-}
-function skin(team,frame){
-  const d=charData(team),F=FRAMES(),n=d.col.length,out=new Float32Array(n*STRIDE),base=frame*MODELS.joints*12,m=new Float32Array(12);
-  for(let v=0;v<n;v++){
-    m.fill(0);
-    for(let k=0;k<3;k++){const w=d.wgt[v*3+k]/255;if(!w)continue;const o=base+d.jnt[v*3+k]*12;for(let i=0;i<12;i++)m[i]+=F[o+i]*w}
-    const x=d.pos[v*3]/8192,y=d.pos[v*3+1]/8192,z=d.pos[v*3+2]/8192,a=d.nrm[v*3]/127,b=d.nrm[v*3+1]/127,c=d.nrm[v*3+2]/127,col=d.pal[d.col[v]],o=v*STRIDE;
-    for(let r=0;r<3;r++){out[o+r]=m[r*4]*x+m[r*4+1]*y+m[r*4+2]*z+m[r*4+3];out[o+8+r]=m[r*4]*a+m[r*4+1]*b+m[r*4+2]*c}
-    out[o+3]=WHITE[0];out[o+4]=WHITE[1];out[o+5]=col[0];out[o+6]=col[1];out[o+7]=col[2];
-  }
-  return out;
 }
 function indexed(verts,idx){
   const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,verts,gl.STATIC_DRAW);
   const i=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW);
   return{b,i,n:idx.length};
 }
-const charMesh=(team,frame)=>once('pose:'+team+frame,()=>indexed(skin(team,frame),charData(team).idx));
-/* دست‌های خودِ بازیکن: همان دست‌های آدمک در حالت نشانه‌گیری، نسبت به دسته‌ی اسلحه */
-function handsMesh(team,hold,both){
-  return once('hands:'+team+hold+both,()=>{
-    const d=charData(team),f=MODELS.clips[hold+'_view'][0],verts=skin(team,f),anchor=MODELS.anchors[f];
-    const arm=new Set(both?MODELS.armR.concat(MODELS.armL):MODELS.armR),mine=v=>{let w=0;for(let k=0;k<3;k++)if(arm.has(d.jnt[v*3+k]))w+=d.wgt[v*3+k];return w>128};
-    const glove=new Set(MODELS.hands);
-    for(let v=0;v<d.col.length;v++){
-      for(let r=0;r<3;r++)verts[v*STRIDE+r]-=anchor[r];
-      if(glove.has(d.jnt[v*3]))verts.set(team==='C'?[.11,.12,.14]:[.2,.15,.1],v*STRIDE+5); // دستکش
-    }
-    const idx=[];for(let i=0;i<d.idx.length;i+=3){const t=[d.idx[i],d.idx[i+1],d.idx[i+2]];if(t.every(mine))idx.push(...t)}
-    return indexed(verts,new Uint16Array(idx));
+/* مدل ساکن با بافت: یک تکه برای هر بافت */
+function staticParts(subs){
+  return subs.map(s=>{
+    const P=new Int16Array(bytes(s.p)),N=new Int8Array(bytes(s.n)),U=new Int16Array(bytes(s.u)),I=new Uint16Array(bytes(s.i)),n=P.length/3,v=new Float32Array(n*STRIDE);
+    for(let k=0;k<n;k++){const o=k*STRIDE;v[o]=P[k*3]/16384;v[o+1]=P[k*3+1]/16384;v[o+2]=P[k*3+2]/16384;v[o+3]=U[k*2]/4096;v[o+4]=U[k*2+1]/4096;
+      v[o+5]=v[o+6]=v[o+7]=1;v[o+8]=N[k*3]/127;v[o+9]=N[k*3+1]/127;v[o+10]=N[k*3+2]/127}
+    const m=indexed(v,I);m.tex=glTex(s.t);return m});
+}
+const base=w=>{const m=MODELS.weapons[w]||MODELS.weapons.knife;return m.alias?MODELS.weapons[m.alias]:m};
+/* اسلحه: لوله رو به -z، مبدأ روی خط نشانه */
+function gunSet(w,view){
+  return once('gun:'+w+view,()=>{
+    const m=MODELS.weapons[w]||MODELS.weapons.knife,b=base(w);
+    return{parts:staticParts(view?b.view:b.world),mk:m.mk};
   });
 }
-const holdOf=w=>['rifle','smg','shotgun','sniper','heavy'].includes((W[w]||{}).cat)?'rifle':'pistol';
+function attSet(k,view){return once('att:'+k+view,()=>({parts:staticParts(view?MODELS.att[k].view:MODELS.att[k].world)}))}
+const SIGHTS={reddot:[0,.024],acog:[0,.026]};
+function drawGun(set,M,tn){for(const p of set.parts)draw(p,M,1,1,tn)}
+/* اسلحه با متعلقات (دوربین، صداخفه‌کن) برای بازیکن خودم */
+function drawGunFull(w,M,tn,view,att){
+  drawGun(gunSet(w,view),M,tn);
+  const mk=gunSet(w,view).mk;
+  if(att&&att.sight&&mk.OpticMount&&SIGHTS[att.sight]){const o=mk.OpticMount;drawGun(attSet(att.sight,view),chain(M,mT(o[0],o[1]+SIGHTS[att.sight][1],o[2])),tn)}
+  if((att&&att.supp||w==='usp')&&mk.Muzzle){const o=mk.Muzzle;drawGun(attSet('supp',view),chain(M,mT(o[0],o[1],o[2]+.02)),tn)}
+}
+const muzzleOf=w=>{const m=MODELS.weapons[w]||MODELS.weapons.knife;return m.mk.Muzzle||[0,0,-.3]};
+
+/* ---------- آدمک‌ها: مش استخوان‌دار؛ هر فریم یک بار حساب می‌شود، رنگ هر شخصیت جدا ---------- */
+const ROLE={skin:0,uniform:1,gloves:2,pants:3,boots:4,mask:5,helmet:6,visor:7,vest:8,webbing:9,accent:10,eyes:11,metal:12};
+const ROLEN=['skin','uniform','gloves','pants','boots','mask','helmet','visor','vest','webbing','accent','eyes','metal'];
+/* شش شخصیت برای هر تیم. face: 0 صورت باز، 1 نقاب، 2 شال. helmet: کلاه‌ایمنی دارد؟ */
+const PAL=(u,p,g,bt,mk,h,v,w,ac)=>({uniform:u,pants:p,gloves:g,boots:bt,mask:mk,helmet:h,vest:v,webbing:w,accent:ac});
+const CHARS={
+ C:[{n:'SWAT',face:0,helmet:1,skin:[1,1,1],c:PAL([.14,.18,.30],[.12,.15,.24],[.10,.10,.12],[.10,.09,.08],[.14,.16,.24],[.16,.20,.32],[.10,.12,.18],[.12,.14,.20],[.2,.5,1])},
+    {n:'Ranger',face:2,helmet:1,skin:[1,.9,.82],c:PAL([.60,.53,.40],[.50,.45,.34],[.24,.21,.17],[.46,.38,.28],[.50,.46,.36],[.52,.46,.34],[.43,.375,.27],[.34,.355,.265],[.16,.56,1])},
+    {n:'Woodland',face:0,helmet:1,skin:[.78,.6,.5],c:PAL([.26,.33,.2],[.22,.28,.17],[.12,.12,.1],[.15,.12,.09],[.2,.26,.16],[.26,.32,.2],[.17,.22,.14],[.2,.24,.15],[.3,.7,1])},
+    {n:'Arctic',face:1,helmet:1,skin:[1,1,1],c:PAL([.72,.74,.78],[.62,.65,.7],[.3,.3,.33],[.3,.3,.32],[.66,.68,.72],[.78,.8,.84],[.5,.52,.58],[.45,.48,.54],[.2,.5,1])},
+    {n:'Black Ops',face:1,helmet:1,skin:[.9,.72,.6],c:PAL([.12,.13,.15],[.10,.11,.12],[.07,.07,.08],[.07,.07,.07],[.1,.1,.11],[.13,.14,.16],[.09,.1,.11],[.1,.11,.12],[.16,.56,1])},
+    {n:'Urban',face:0,helmet:1,skin:[.5,.36,.28],c:PAL([.36,.41,.5],[.28,.32,.4],[.15,.15,.17],[.14,.13,.12],[.3,.34,.42],[.36,.4,.48],[.24,.27,.33],[.26,.29,.35],[.2,.5,1])}],
+ T:[{n:'Phoenix',face:1,helmet:0,skin:[1,1,1],c:PAL([.26,.27,.28],[.22,.23,.24],[.17,.17,.17],[.17,.16,.15],[.2,.2,.21],[.22,.23,.22],[.18,.18,.19],[.19,.2,.2],[1,.24,.1])},
+    {n:'Militia',face:2,helmet:0,skin:[.85,.68,.55],c:PAL([.30,.33,.20],[.25,.27,.17],[.14,.13,.1],[.17,.14,.1],[.3,.3,.2],[.3,.32,.2],[.2,.22,.14],[.22,.24,.15],[1,.3,.1])},
+    {n:'Raider',face:2,helmet:0,skin:[.7,.52,.4],c:PAL([.58,.5,.36],[.46,.4,.3],[.2,.17,.12],[.3,.24,.17],[.62,.56,.44],[.5,.44,.3],[.36,.3,.22],[.4,.34,.25],[1,.4,.1])},
+    {n:'Crimson',face:1,helmet:0,skin:[.95,.8,.7],c:PAL([.38,.12,.10],[.2,.16,.15],[.12,.1,.1],[.12,.1,.09],[.2,.08,.07],[.3,.1,.09],[.16,.13,.12],[.18,.14,.13],[1,.2,.1])},
+    {n:'Jungle',face:0,helmet:0,skin:[.55,.4,.3],c:PAL([.33,.26,.16],[.24,.28,.16],[.15,.12,.09],[.16,.13,.09],[.3,.25,.16],[.3,.3,.2],[.22,.2,.13],[.24,.22,.15],[1,.3,.1])},
+    {n:'Street',face:0,helmet:0,skin:[1,.86,.76],c:PAL([.17,.16,.16],[.2,.19,.2],[.1,.1,.1],[.09,.08,.08],[.15,.15,.15],[.18,.18,.18],[.14,.13,.13],[.15,.14,.14],[1,.15,.1])}]};
+const charOf=(team,i)=>CHARS[team==='C'?'C':'T'][(i|0)%6];
+function charData(){
+  return once('char',()=>{const c=MODELS.soldier,r=new Uint8Array(bytes(c.r));
+    return{pos:new Int16Array(bytes(c.p)),nrm:new Int8Array(bytes(c.n)),uv:new Int16Array(bytes(c.u)),jnt:new Uint8Array(bytes(c.j)),wgt:new Uint8Array(bytes(c.w)),
+      role:r.map(x=>x>>4),grp:r.map(x=>x&15),idx:new Uint16Array(bytes(c.i)),tex:glTex(c.t)}});
+}
+/* موقعیت راس‌ها در یک فریم از حرکت (مشترک بین همه‌ی شخصیت‌ها) */
+function frameBuf(frame){
+  return once('fb'+frame,()=>{
+    const d=charData(),F=FRAMES(),n=d.role.length,out=new Float32Array(n*6),base=frame*MODELS.joints*12,m=new Float32Array(12);
+    for(let v=0;v<n;v++){
+      m.fill(0);
+      for(let k=0;k<3;k++){const w=d.wgt[v*3+k]/255;if(!w)continue;const o=base+d.jnt[v*3+k]*12;for(let i=0;i<12;i++)m[i]+=F[o+i]*w}
+      const x=d.pos[v*3]/8192,y=d.pos[v*3+1]/8192,z=d.pos[v*3+2]/8192,a=d.nrm[v*3]/127,b=d.nrm[v*3+1]/127,c=d.nrm[v*3+2]/127,o=v*6;
+      for(let r=0;r<3;r++){out[o+r]=m[r*4]*x+m[r*4+1]*y+m[r*4+2]*z+m[r*4+3];out[o+3+r]=m[r*4]*a+m[r*4+1]*b+m[r*4+2]*c}
+    }
+    const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,out,gl.STATIC_DRAW);return b;
+  });
+}
+const FACEHIDE=[[2,1],[1,2],[3,1]];  // face 0: bare, 1: balaclava, 2: gaiter => hidden part groups
+function charLook(team,ci){
+  return once('look'+team+ci,()=>{
+    const d=charData(),ch=charOf(team,ci),n=d.role.length,cv=new Float32Array(n*5);
+    for(let v=0;v<n;v++){const r=ROLEN[d.role[v]],col=r==='skin'?ch.skin:ch.c[r]||ONE;
+      cv[v*5]=d.uv[v*2]/32767;cv[v*5+1]=d.uv[v*2+1]/32767;cv[v*5+2]=col[0]*1.25;cv[v*5+3]=col[1]*1.25;cv[v*5+4]=col[2]*1.25}
+    // کدام تکه‌ها نمایش داده شوند
+    const hide=new Set(ch.face===0?[1,2]:ch.face===1?[2,3,4]:[1,3]);
+    const idx=[];
+    for(let i=0;i<d.idx.length;i+=3){const a=d.idx[i],g=d.grp[a],r=ROLEN[d.role[a]];
+      if(hide.has(g))continue;if(!ch.helmet&&(r==='helmet'))continue;
+      idx.push(a,d.idx[i+1],d.idx[i+2])}
+    const cb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,cb);gl.bufferData(gl.ARRAY_BUFFER,cv,gl.STATIC_DRAW);
+    const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
+    return{cb,i:ib,n:idx.length,tex:d.tex};
+  });
+}
+const charMesh=(team,ci,frame)=>{const l=charLook(team,ci);return{b:frameBuf(frame),cb:l.cb,i:l.i,n:l.n,tex:l.tex}};
+/* دست‌های خودِ بازیکن، با حالت انگشت‌های همان اسلحه */
+function handsMesh(team,ci,w){
+  return once('hands'+team+ci+w,()=>{
+    const c=MODELS.arms,P=new Int16Array(bytes(c.p)),N=new Int8Array(bytes(c.n)),U=new Int16Array(bytes(c.u)),J=new Uint8Array(bytes(c.j)),Wt=new Uint8Array(bytes(c.w)),R=new Uint8Array(bytes(c.r)),I=new Uint16Array(bytes(c.i)),
+      F=new Float32Array(bytes(MODELS.fp[w]||MODELS.fp.m1911)),ch=charOf(team,ci),n=P.length/3,v=new Float32Array(n*STRIDE),m=new Float32Array(12);
+    for(let k=0;k<n;k++){
+      m.fill(0);for(let q=0;q<4;q++){const wt=Wt[k*4+q]/255;if(!wt)continue;const o=J[k*4+q]*12;for(let i=0;i<12;i++)m[i]+=F[o+i]*wt}
+      const x=P[k*3]/8192,y=P[k*3+1]/8192,z=P[k*3+2]/8192,a=N[k*3]/127,b=N[k*3+1]/127,cc=N[k*3+2]/127,o=k*STRIDE,r=ROLEN[R[k]>>4],col=r==='skin'?ch.skin:ch.c[r]||ONE;
+      for(let r2=0;r2<3;r2++){v[o+r2]=m[r2*4]*x+m[r2*4+1]*y+m[r2*4+2]*z+m[r2*4+3];v[o+8+r2]=m[r2*4]*a+m[r2*4+1]*b+m[r2*4+2]*cc}
+      v[o+3]=U[k*2]/32767;v[o+4]=U[k*2+1]/32767;v[o+5]=col[0]*1.25;v[o+6]=col[1]*1.25;v[o+7]=col[2]*1.25;
+    }
+    const mm=indexed(v,I);mm.tex=glTex(c.t);return mm;
+  });
+}
+const holdOf=w=>{const c=(W[w]||{}).cat;return(c==='pistol'||w==='knife'||w==='he'||w==='flash'||w==='smoke')?'pistol':'rifle'};
 
 /* ---------- ماتریس‌ها (ستونی) ---------- */
 const I=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
@@ -193,10 +249,16 @@ function view(p,yaw,pit){
   return[rx[0],u[0],-f[0],0, rx[1],u[1],-f[1],0, rx[2],u[2],-f[2],0, -d(rx),-d(u),d(f),1];
 }
 let VP=I;
-function draw(ms,model=I,alpha=1,lit=1){
-  gl.bindBuffer(gl.ARRAY_BUFFER,ms.b);const S=STRIDE*4;
-  gl.vertexAttribPointer(loc.p,3,gl.FLOAT,false,S,0);gl.vertexAttribPointer(loc.u,2,gl.FLOAT,false,S,12);gl.vertexAttribPointer(loc.c,3,gl.FLOAT,false,S,20);gl.vertexAttribPointer(loc.n,3,gl.FLOAT,false,S,32);
-  gl.uniformMatrix4fv(loc.Um,false,model===I?VP:mul(VP,model));gl.uniformMatrix4fv(loc.Uw,false,model);gl.uniform1f(loc.Ua,alpha);gl.uniform1f(loc.Ulit,lit);
+function draw(ms,model=I,alpha=1,lit=1,tn=ONE){
+  if(ms.cb){
+    gl.bindBuffer(gl.ARRAY_BUFFER,ms.b);gl.vertexAttribPointer(loc.p,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(loc.n,3,gl.FLOAT,false,24,12);
+    gl.bindBuffer(gl.ARRAY_BUFFER,ms.cb);gl.vertexAttribPointer(loc.u,2,gl.FLOAT,false,20,0);gl.vertexAttribPointer(loc.c,3,gl.FLOAT,false,20,8);
+  }else{
+    gl.bindBuffer(gl.ARRAY_BUFFER,ms.b);const S=STRIDE*4;
+    gl.vertexAttribPointer(loc.p,3,gl.FLOAT,false,S,0);gl.vertexAttribPointer(loc.u,2,gl.FLOAT,false,S,12);gl.vertexAttribPointer(loc.c,3,gl.FLOAT,false,S,20);gl.vertexAttribPointer(loc.n,3,gl.FLOAT,false,S,32);
+  }
+  gl.bindTexture(gl.TEXTURE_2D,ms.tex||atlas);
+  gl.uniformMatrix4fv(loc.Um,false,model===I?VP:mul(VP,model));gl.uniformMatrix4fv(loc.Uw,false,model);gl.uniform1f(loc.Ua,alpha);gl.uniform1f(loc.Ulit,lit);gl.uniform3fv(loc.Utn,tn);
   if(ms.i){gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ms.i);gl.drawElements(gl.TRIANGLES,ms.n,gl.UNSIGNED_SHORT,0)}else gl.drawArrays(gl.TRIANGLES,0,ms.n);
 }
 
@@ -349,6 +411,10 @@ function buildStatic(){
 }
 
 /* ---------- رسم صحنه ---------- */
+const m34=a=>[a[0],a[4],a[8],0,a[1],a[5],a[9],0,a[2],a[6],a[10],0,a[3],a[7],a[11],1];
+const GUNM=()=>once('gunm',()=>({rifle:new Float32Array(bytes(MODELS.gunm.rifle)),pistol:new Float32Array(bytes(MODELS.gunm.pistol))}));
+const WSKINS=[['Default',[1,1,1]],['Gold',[2,1.45,.45]],['Arctic',[1.55,1.7,1.95]],['Crimson',[1.9,.5,.45]],['Midnight',[.5,.58,.95]],['Toxic',[.65,1.9,.6]],['Violet',[1.35,.6,1.9]]];
+const skinTint=i=>(WSKINS[i|0]||WSKINS[0])[1];
 function drawPlayer(p,now){
   const[x,y,z]=p.pos,root=chain(mT(x,y,z),mRY(p.yaw),mS(.97,.97,.97));
   const w=W[p.w]?p.w:'knife',hold=holdOf(w);
@@ -363,8 +429,13 @@ function drawPlayer(p,now){
     if(n>1){i=Math.floor((p.walk||0)/cycle*n)%n;if(p.back)i=n-1-i}
   }
   const f=MODELS.clips[clip][0]+i;
-  draw(charMesh(p.team==='C'?'C':'T',f),root);
-  if(p.alive){const a=MODELS.anchors[f];draw(gunMesh(w),chain(root,mT(a[0],a[1],a[2]),mRX(clamp(p.pitch||0,-.5,.5))))}
+  draw(charMesh(p.team==='C'?'C':'T',p.ch,f),root);
+  if(p.alive){
+    const g=GUNM()[hold].subarray(f*12,f*12+12),set=gunSet(w,false),ref=MODELS.refgrip[hold],gr=set.mk.GripRight||[0,0,0];
+    const M=chain(root,m34(g),mT(ref[0]-gr[0],ref[1]-gr[1],ref[2]-gr[2]));
+    drawGun(set,M,skinTint(p.ws));
+    if(w==='usp')drawGun(attSet('supp',false),chain(M,mT(0,set.mk.Muzzle[1],set.mk.Muzzle[2]+.02)),skinTint(p.ws));
+  }
 }
 let bobT=0, swayX=0, swayY=0, lastYaw=0, lastPit=0;
 function render(dt){
@@ -373,7 +444,7 @@ function render(dt){
   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
   gl.viewport(0,0,w,h);gl.clearColor(...FOG,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.bindTexture(gl.TEXTURE_2D,atlas);
-  const wp=W[me.cur]||{},zoom=scoped?wp.zoom:1,asp=w/h,eye=eyePos(),now=performance.now();
+  const wp=W[me.cur]||{},zoom=1+(zoomOf()-1)*ads,asp=w/h,eye=eyePos(),now=performance.now();
   if(shake>0){eye[0]+=(Math.random()-.5)*shake*.15;eye[1]+=(Math.random()-.5)*shake*.15}
   const proj=perspective(1.2/zoom,asp);
   VP=mul(proj,view([0,0,0],me.yaw,me.pitch+recoil));gl.depthMask(false);draw(skyMesh,I,1,0);gl.depthMask(true);
@@ -391,11 +462,11 @@ function render(dt){
   }
   const items=[];
   if(snap){
-    for(const[wid,p]of snap.drops)draw(gunMesh(wid),chain(mT(p[0],.06,p[2]),mRY(p[0]*3),mRZ(1.5708),mS(1.15,1.15,1.15)));
+    for(const[wid,p]of snap.drops)drawGun(gunSet(wid,false),chain(mT(p[0],.1,p[2]),mRY(p[0]*3),mRZ(1.5708),mS(1.1,1.1,1.1)));
     for(const p of snap.sup){const y=.45+Math.sin(now/300)*.08;draw(supplyMesh(),chain(mT(p[0],y,p[2]),mRY(now/900)));items.push(p)}
     const b=snap.bomb;
     if(b){draw(bombMesh(),mT(b.pos[0],0,b.pos[2]));if(now%600<300)draw(ballMesh,chain(mT(b.pos[0]+.1,.2,b.pos[2]),mS(.03,.03,.03)),1,0)}
-    for(const[k,p]of snap.nades)draw(gunMesh(k),chain(mT(...p),mRX(now/90),mRZ(now/130),mS(1.3,1.3,1.3)));
+    for(const[k,p]of snap.nades)drawGun(gunSet(k,false),chain(mT(...p),mRX(now/90),mRZ(now/130),mS(1.2,1.2,1.2)));
   }
   // سایه‌ها و جلوه‌های شفاف
   gl.enable(gl.BLEND);gl.depthMask(false);
@@ -412,7 +483,8 @@ function render(dt){
     draw(tracerMesh(),chain(mT(...at),mRY(yaw),mRX(pit),mS(1,1,seg)),1,0)}
   for(const s of sparks){s.t-=dt;const q=s.t*.14+.012;draw(ballMesh,chain(mT(...s.p),mS(q,q,q)),1,1)}
   tracers=tracers.filter(t=>t.t>0);sparks=sparks.filter(s=>s.t>0);booms=booms.filter(b=>b.t<.7);
-  if(me.alive&&!(scoped&&wp.zoom>=3))viewModel(dt,asp);
+  ads+=((scoped?1:0)-ads)*Math.min(1,dt*(zoomOf()>=3?9:12));
+  if(me.alive&&!(scoped&&zoomOf()>=3&&ads>.8))viewModel(dt,asp);
 }
 let extra={};
 function supplyMesh(){if(!extra.s){const a=[];box(a,-.3,-.18,-.22,.3,.18,.22,7,[.25,.55,.3]);box(a,-.31,-.05,-.23,.31,.05,.23,5,[.15,.2,.15]);box(a,-.04,-.12,-.235,.04,.12,.235,5,[.95,.95,.95]);box(a,-.12,-.04,-.24,.12,.04,.24,5,[.95,.95,.95]);extra.s=mesh(a)}return extra.s}
@@ -420,20 +492,22 @@ function bombMesh(){if(!extra.b){const a=[];box(a,-.24,0,-.16,.24,.09,.16,7,[.35
 function tracerMesh(){if(!extra.t){const a=[];tube(a,[0,0,0],[0,0,-1],.004,.004,.012,.012,[1.5,1.25,.55],5,false);extra.t=mesh(a)}return extra.t}
 function glow(m,al){if(!extra.g){const a=[];sphere(a,[0,0,0],1,1,1,[1.6,.85,.15],8,6);extra.g=mesh(a)}draw(extra.g,m,al,0)}
 const flatCache={};function setFlat(k){const q=Math.round(k*20)/20;if(!flatCache[q]){const a=[];sphere(a,[0,0,0],1,1,1,[q,q,q*1.02],12,8);flatCache[q]=mesh(a)}ballMesh=flatCache[q]}
+let ads=0;
 function viewModel(dt,asp){
   const moving=Math.hypot(input.mx,input.my)>.2&&me.ground;if(moving)bobT+=dt*9;
   const bx=moving?Math.sin(bobT/2)*.011:0,by=moving?Math.abs(Math.cos(bobT/2))*.011:0;
   swayX+=(clamp((me.yaw-lastYaw)*.35,-.03,.03)-swayX)*Math.min(1,dt*10);swayY+=(clamp((me.pitch-lastPit)*-.3,-.02,.02)-swayY)*Math.min(1,dt*10);lastYaw=me.yaw;lastPit=me.pitch;
   const rl=reloadT>0?Math.sin(Math.min(1,1-reloadT/W[me.cur].rel)*Math.PI):0;
-  const knife=me.cur==='knife',nade=isNade(me.cur),cat=(W[me.cur]||{}).cat;
-  const sw=knife?kick:0, draw0=clamp(shotCd>0&&!kick?shotCd*2:0,0,.5);
-  const x=(scoped?0:cat==='pistol'?.12:.15)+bx+swayX-sw*.08, y=(scoped?-.215:-.19)-by-rl*.14+swayY-draw0*.2, z=(cat==='pistol'||knife||nade?-.52:-.50)+(knife?-sw*.22:kick*.045);
-  const M=chain(mT(x,y,z),mRY(scoped?0:.07+sw*.7),mRX(rl*.55+(knife?.45-sw*.9:kick*.07)),mRZ(rl*.35+(knife?.35:0)));
+  const knife=me.cur==='knife',nade=isNade(me.cur),cat=(W[me.cur]||{}).cat,pis=cat==='pistol';
+  const sw=knife?kick:0, draw0=clamp(shotCd>0&&!kick?shotCd*2:0,0,.5), a=ads*(1-rl);
+  const hx=knife||nade?.20:pis?.12:.15, hy=knife||nade?-.20:pis?-.07:-.085, hz=knife||nade?-.34:pis?-.42:-.52;
+  const ax=0, ay=.014, az=pis?-.31:-.32;
+  const x=hx+(ax-hx)*a+(bx+swayX)*(1-a)-sw*.08, y=hy+(ay-hy)*a+(-by+swayY)*(1-a)-rl*.14-draw0*.2, z=hz+(az-hz)*a+(knife?-sw*.22:kick*.04);
+  const M=chain(mT(x,y,z),mRY((.07+sw*.7)*(1-a)),mRX(rl*.55+(knife?.2-sw*.9:kick*.05)),mRZ(rl*.35+(knife?.35:0)));
   gl.clear(gl.DEPTH_BUFFER_BIT);
   const keep=VP;VP=perspective(1.0,asp);
-  // نور دست و تفنگ همراه دوربین است
-  draw(gunMesh(me.cur),M);
-  draw(handsMesh(me.team==='C'?'C':'T',holdOf(me.cur),!knife&&!nade),M);
-  if(kick>.55&&!knife&&!nade){gl.enable(gl.BLEND);draw(muzzleMesh,chain(M,mT(0,gunMesh(me.cur).muzzleY,gunMesh(me.cur).muzzle),mRZ(Math.random()*6)),.95,0);gl.disable(gl.BLEND)}
+  drawGunFull(me.cur,M,skinTint(me.ws),true,me.att);
+  draw(handsMesh(me.team==='C'?'C':'T',me.ch,me.cur),M);
+  if(kick>.55&&!knife&&!nade){const mz=muzzleOf(me.cur),sup=me.att&&me.att.supp||me.cur==='usp';if(!sup){gl.enable(gl.BLEND);draw(muzzleMesh,chain(M,mT(mz[0],mz[1],mz[2]),mRZ(Math.random()*6)),.95,0);gl.disable(gl.BLEND)}}
   VP=keep;
 }

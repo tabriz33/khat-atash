@@ -8,12 +8,13 @@ class GLB:
         n = struct.unpack('<I', d[12:16])[0]
         self.j = json.loads(d[20:20 + n])
         self.bin = d[28 + n:]
-        self.anims = {a['name'].split('|')[-1]: a for a in self.j['animations']}
+        self.anims = {a['name'].split('|')[-1]: a for a in self.j.get('animations',[])}
         self.parent = {c: i for i, nd in enumerate(self.j['nodes']) for c in nd.get('children', [])}
-        skin = self.j['skins'][0]
-        self.joints = skin['joints']
-        self.names = [self.j['nodes'][i]['name'].replace('.', '_') for i in self.joints]
-        self.ibm = self.acc(skin['inverseBindMatrices']).reshape(-1, 4, 4).transpose(0, 2, 1)
+        if self.j.get('skins'):
+            skin = self.j['skins'][0]
+            self.joints = skin['joints']
+            self.names = [self.j['nodes'][i]['name'].replace('.', '_') for i in self.joints]
+            self.ibm = self.acc(skin['inverseBindMatrices']).reshape(-1, 4, 4).transpose(0, 2, 1)
 
     def acc(self, i):
         a = self.j['accessors'][i]
@@ -23,8 +24,9 @@ class GLB:
         off = v.get('byteOffset', 0) + a.get('byteOffset', 0)
         size = np.dtype(t).itemsize
         stride = v.get('byteStride', k * size)
-        raw = np.frombuffer(self.bin, np.uint8, stride * (a['count'] - 1) + k * size, off)
-        out = np.stack([np.frombuffer(raw.tobytes(), t, k, stride * r) for r in range(a['count'])])
+        buf = np.frombuffer(self.bin, np.uint8)
+        idx = off + stride * np.arange(a['count'])[:, None] + np.arange(k * size)[None, :]
+        out = buf[idx].copy().view(t).reshape(a['count'], k)
         if a.get('normalized'):
             out = out / np.iinfo(t).max
         return out

@@ -3,10 +3,12 @@ const $=s=>document.querySelector(s);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('fire_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('fire_'+k,JSON.stringify(v))}catch(e){}}};
-const CELL=2, TEAM={T:'مهاجم',C:'پلیس'}, MAPNAME={kavir:'کویر',dehkade:'دهکده',mabad:'معبد',yakh:'یخ‌زار',bazaar:'بازار',anbar:'انبار'};
+const CELL=2, TEAM={T:'Terrorists',C:'Counter-Terrorists'}, MAPNAME={kavir:'Desert Town',dehkade:'Old Village',mabad:'Jungle Temple',yakh:'Ice Arena',bazaar:'Bazaar',anbar:'Warehouse',italy:'Little Italy',office:'Office Block',dustyard:'Dust Yard',trainyard:'Train Yard',cobble:'Cobble Square',nuke:'Power Plant'};
 let key=store.get('key'); if(!key){key=Math.random().toString(36).slice(2)+Date.now();store.set('key',key)}
 let name=store.get('name',''), ws=null, W={}, ITEMS={}, MAPS={}, myId=0, lobby=null, playing=false, mode='bomb';
 const opt=Object.assign({sens:1,scopeSens:.5,vol:.7,quality:1,autofire:false,opacity:.75},store.get('opt',{}));
+const prof=Object.assign({chC:0,chT:0,ws:0,sight:'',supp:false,boxes:1,skins:[0],chars:[],kills:0,matches:0},store.get('prof',{}));
+const saveProf=()=>store.set('prof',prof);
 
 /* ================= صدا ================= */
 let ac=null, master=null, noise=null;
@@ -44,13 +46,13 @@ function connect(){
 }
 /* تا وقتی منطق میزبان آماده نشده، سلام را تکرار کن */
 let welcomed=null;
-function hello(s){if(ws!==s||welcomed===s)return;send({t:'hello',name,key});setTimeout(()=>hello(s),1500)}
+function hello(s){if(ws!==s||welcomed===s)return;send({t:'hello',name,key,ch:prof.chC,ws:prof.ws});setTimeout(()=>hello(s),1500)}
 const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&name&&!ws)connect()});
 
 /* ================= وضعیت ================= */
 const me={pos:[0,0,0],vy:0,yaw:0,pitch:0,crouch:false,ground:true,alive:false,hp:100,armor:0,money:800,team:'T',primary:null,secondary:null,
-  nades:{he:0,flash:0,smoke:0},cur:'knife',seq:0,eye:1.55,step:0};
+  nades:{he:0,flash:0,smoke:0},cur:'knife',seq:0,eye:1.55,step:0,ch:0,ws:0,att:{}};
 let ammo={}, snap=null, others=new Map(), world=null, shotCd=0, reloadT=0, scoped=false, recoil=0, kick=0, spreadHeat=0;
 let tracers=[], sparks=[], booms=[], canBuy=false, prog=0, flashT=0, dmgT=0, trigger=false, semiLock=false, useHeld=false, specId=0, shake=0;
 
@@ -70,7 +72,7 @@ function handle(m){
   case 'snap':onSnap(m);break;
   case 'go':banner('شروع! 🔥',1.5);beep(.3,600,.25);break;
   case 'note':note(m.text);break;
-  case 'kill':feed(m);break;
+  case 'kill':feed(m);if(m.k===name&&m.kt!==m.vt&&++prof.kills%10===0){prof.boxes++;note('🎁 +1 gift box')}saveProf();break;
   case 'hitok':hitMarker(m);break;
   case 'hurt':dmgT=1;shake=.25;{const a=Math.atan2(-(m.from[0]-me.pos[0]),-(m.from[2]-me.pos[2]))-me.yaw;
     const s=Math.sin(a);$('#dmg').style.boxShadow=`inset ${Math.round(s*90)}px 0 90px 30px #c00`}burst(.5,.12,600);break;
@@ -80,9 +82,9 @@ function handle(m){
   case 'flashed':flashT=m.s;break;
   case 'beep':beep(near(m.pos,60)*.35+.04,1800,.07);break;
   case 'planted':banner('💣 بمب کاشته شد!',2.5);break;
-  case 'supply':note('جعبه تدارکات: +جان و جلیقه');for(const k in ammo)ammo[k]=fullAmmo(k);beep(.3,900,.2,'sine');break;
+  case 'supply':note('🎁 Gift box: '+m.prize);prof.boxes+=0;saveProf();for(const k in ammo)ammo[k]=fullAmmo(k);beep(.3,900,.2,'sine');break;
   case 'round':banner(`${m.win==='T'?'تیم مهاجم':'تیم پلیس'} برد — ${m.reason}`,5);beep(.3,m.win===me.team?880:220,.6,'triangle');break;
-  case 'match':banner(`🏆 برنده‌ی بازی: ${TEAM[m.win]}  (${m.score.C} - ${m.score.T})`,11);showBoard(true);break;
+  case 'match':prof.boxes++;saveProf();banner(`🏆 برنده‌ی بازی: ${TEAM[m.win]}  (${m.score.C} - ${m.score.T})`,11);showBoard(true);break;
   }
 }
 function onSnap(m){
@@ -90,11 +92,11 @@ function onSnap(m){
   if(snap&&m.round!==snap.round){tracers=[];booms=[];$('#feed').innerHTML=''}
   snap=m;canBuy=m.canBuy;prog=m.prog;
   const seen=new Set();
-  for(const [id,x,y,z,yaw,pit,cr,w,al,team] of m.p){
-    seen.add(id); if(id===myId){me.team=team;continue}
+  for(const [id,x,y,z,yaw,pit,cr,w,al,team,ch,wsk] of m.p){
+    seen.add(id); if(id===myId){me.team=team;me.ch=team==='C'?prof.chC:prof.chT;me.ws=prof.ws;me.att=attOf();continue}
     let o=others.get(id);
     if(!o){o={id,pos:[x,y,z],yaw,walk:0};others.set(id,o)}
-    Object.assign(o,{from:o.pos.slice(),to:[x,y,z],fy:o.yaw,ty:yaw,t0:t,pitch:pit,crouch:cr,w,alive:!!al,team});
+    Object.assign(o,{from:o.pos.slice(),to:[x,y,z],fy:o.yaw,ty:yaw,t0:t,pitch:pit,crouch:cr,w,alive:!!al,team,ch,ws:wsk});
   }
   for(const id of others.keys())if(!seen.has(id))others.delete(id);
 }
@@ -155,8 +157,12 @@ const owns=w=>w==='knife'||w===me.primary||w===me.secondary||(W[w]===undefined&&
 const fullAmmo=w=>({m:W[w].mag,r:W[w].res});
 const am=w=>ammo[w]||(ammo[w]=fullAmmo(w));
 const isNade=w=>w==='he'||w==='flash'||w==='smoke';
-function equip(w){if(!w)return;me.cur=w;reloadT=0;shotCd=Math.max(shotCd,.25);setScope(false);drawSlots();drawVit();beep(.08,300,.05)}
-function setScope(on){const z=(W[me.cur]||{}).zoom||0;scoped=on&&!!z;$('#scope').style.opacity=scoped&&z>=3?1:0;$('#sight').style.opacity=scoped&&z<3?1:0;$('#cross').style.display=scoped?'none':''}
+function equip(w){if(!w)return;me.cur=w;me.att=attOf();reloadT=0;shotCd=Math.max(shotCd,.25);setScope(false);drawSlots();drawVit();beep(.08,300,.05)}
+/* دوربین‌های قابل نصب: دات قرمز و ای‌سی‌او‌جی؛ تک‌تیرانداز دوربین خودش را دارد */
+const attOf=()=>{const w=W[me.cur]||{},m=MODELS.weapons[me.cur]||{mk:{}};return{sight:w.cat==='sniper'||w.cat==='pistol'||w.cat==='shotgun'||!m.mk.OpticMount?'':prof.sight,supp:prof.supp&&w.cat!=='knife'&&!isNade(me.cur)&&!!(m.mk.Muzzle)}};
+function zoomOf(){const w=W[me.cur]||{},z=w.zoom||0;if(w.cat==='sniper')return z;const s=attOf().sight;return s==='acog'?2.4:s==='reddot'?1.35:z||1.2}
+function setScope(on){const z=zoomOf(),sg=attOf().sight;scoped=on&&!!(W[me.cur]||{}).zoom;me.att=attOf();
+  $('#scope').style.opacity=scoped&&z>=3?1:0;$('#dot').style.opacity=scoped&&z<3&&sg==='reddot'?1:0;$('#chev').style.opacity=scoped&&z<3&&sg==='acog'?1:0;$('#cross').style.display=scoped?'none':''}
 function reload(){const w=W[me.cur];if(!w||!w.mag||reloadT>0)return;const a=am(me.cur);if(a.m>=w.mag||a.r<=0)return;reloadT=w.rel;setScope(false);beep(.15,200,.08);drawVit()}
 function throwNade(k){
   if(!me.alive||me.nades[k]<=0)return;
@@ -172,7 +178,8 @@ function fire(){
   semiLock=true; shotCd=60/w.rpm;
   const o=eyePos(), moving=Math.hypot(input.mx,input.my)>.3;
   let spread=w.spread*(moving?2.2:1)*(me.ground?1:4)*(me.crouch?.65:1)+spreadHeat;
-  if(w.cat==='sniper'&&!scoped)spread+=.06; else if(scoped)spread*=.5;
+  if((w.cat==='sniper')&&!scoped)spread+=.06; else if(scoped)spread*=.5;
+  if(me.att&&me.att.supp)spread*=1.1;
   const hits=[];let end=null;
   for(let i=0;i<w.pellets;i++){
     const d=dirOf(me.yaw+(Math.random()-.5)*spread*2,me.pitch+recoil+(Math.random()-.5)*spread*2);
@@ -183,8 +190,8 @@ function fire(){
     if(me.cur!=='knife'&&i<3)tracers.push({a:[o[0]+Math.cos(me.yaw)*.15+d[0],o[1]-.15+d[1],o[2]-Math.sin(me.yaw)*.15+d[2]],b:pt,t:.05});
   }
   send({t:'fire',w:me.cur,hits,end:end.map(v=>+v.toFixed(2))});
-  gunSound(me.cur,.8); kick=1; recoil+=w.rec; spreadHeat=Math.min(.05,spreadHeat+w.rec*.45);
-  if(w.cat==='sniper')setScope(false);
+  gunSound(me.cur,(me.att&&me.att.supp?.35:.8)); kick=1; recoil+=w.rec; spreadHeat=Math.min(.05,spreadHeat+w.rec*.45);
+  if(w.cat==='sniper'&&zoomOf()>=3)setScope(false);
   drawVit();
   if(w.mag&&am(me.cur).m===0)reload();
 }

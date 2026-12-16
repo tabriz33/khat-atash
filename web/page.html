@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2b3124">
 <link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png">
-<title>خط آتش</title>
+<title>COUNTERMAN</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 html,body{width:100%;height:100%;overflow:hidden;background:#1a1f16;color:#d8ded3;font-family:Vazirmatn,"Noto Naskh Arabic",Tahoma,sans-serif;touch-action:none}
@@ -60,15 +60,14 @@ input[type=range]{accent-color:var(--gold);touch-action:none}
 #banner{position:absolute;top:24%;width:100%;text-align:center;font-size:28px;direction:rtl;color:#ffb000}
 #prog{position:absolute;left:35%;width:30%;top:62%;height:10px;border:1px solid #fff;background:#0008}
 #prog i{display:block;height:100%;background:#ffc266}
-#sight{position:fixed;left:50%;top:50%;width:46vh;height:46vh;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;z-index:4;opacity:0;
-  border:5px solid #15181299;box-shadow:inset 0 0 0 2px #fff5,inset 0 0 26px #9fd8ff40,0 0 0 100vmax #0003}
-#sight:before{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#ff2a2a;box-shadow:0 0 8px 2px #ff2a2a99}
-#sight:after{content:"";position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px;border-radius:50%;border:1px solid #ff3b3b88}
+#dot,#chev{position:fixed;left:50%;top:50%;pointer-events:none;z-index:4;opacity:0;transform:translate(-50%,-50%)}
+#dot{width:7px;height:7px;border-radius:50%;background:#ff2a2a;box-shadow:0 0 9px 3px #ff2a2aaa}
+#chev{width:74px;height:74px}
 #flash,#dmg,#scope{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0}
 #flash{background:#fff}#dmg{box-shadow:inset 0 0 90px 30px #c00}
-#scope{background:radial-gradient(circle at 50% 50%,transparent 0 41vh,#000 42vh)}
-#scope:before,#scope:after{content:"";position:absolute;background:#000}
-#scope:before{left:50%;top:0;bottom:0;width:1px}#scope:after{top:50%;left:0;right:0;height:1px}
+#scope{background:radial-gradient(circle at 50% 50%,transparent 0 40vh,#000 40.6vh);transition:opacity .08s}
+#scope:before{content:"";position:absolute;left:50%;top:50%;width:81vh;height:81vh;transform:translate(-50%,-50%);border-radius:50%;box-shadow:inset 0 0 5vh 2.5vh #000c}
+#scope svg{position:absolute;left:50%;top:50%;width:80vh;height:80vh;transform:translate(-50%,-50%)}
 .panel{position:fixed;inset:5% 8%;z-index:15;padding:10px;overflow:auto;touch-action:pan-y}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px}
 .grid button{font-size:13px;display:flex;flex-direction:column;align-items:center}
@@ -79,11 +78,29 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:3px 6px;b
 #rotate{display:none;position:fixed;inset:0;z-index:50;background:#000;align-items:center;justify-content:center;text-align:center;font-size:24px;flex-direction:column}
 @media(orientation:portrait){.playing #rotate{display:flex}}
 #net{position:fixed;bottom:40px;left:20%;right:20%;background:#700e;border-radius:8px;padding:6px;text-align:center;z-index:40}
+
+/* منوی اصلی به سبک کانتر قدیمی */
+#menu{padding:0;display:flex;flex-direction:row;direction:ltr}
+#menu .side{width:min(300px,38vw);padding:14px 10px;background:linear-gradient(90deg,#000c,#0008 80%,#0000);display:flex;flex-direction:column;gap:2px;min-height:100%}
+#menu .logo{font:900 30px/1 "Arial Black",Impact,sans-serif;color:#e8b800;letter-spacing:1px;text-shadow:2px 2px 0 #000;margin:4px 4px 2px}
+#menu .logo small{display:block;font:700 11px Arial,sans-serif;color:#9a9;letter-spacing:4px;text-shadow:none;margin-top:3px}
+#menu .item{font:700 17px Arial,sans-serif;text-align:left;background:none;border:0;color:#ffb000;padding:7px 10px;border-radius:0;text-transform:none;direction:ltr}
+#menu .item:hover,#menu .item.on{background:#ffb00022;color:#fff;box-shadow:inset 3px 0 0 #ffb000}
+#menu .item small{color:#8a8;font-size:11px;margin-left:8px}
+#menu .main{flex:1;overflow:auto;padding:14px;direction:rtl;touch-action:pan-y}
+#menu .main .box,#menu .main .panelx{max-width:none}
+.chars{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chars button{display:block;padding:6px;text-align:center;direction:ltr}
+.chars i{display:block;height:46px;border-radius:2px;margin-bottom:4px;border:1px solid #000}
+.skins{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;direction:ltr}
+.eng{direction:ltr;text-align:left}
 </style>
 </head>
 <body>
 <canvas id="gl"></canvas>
-<div id="scope"></div><div id="sight"></div><div id="dmg"></div><div id="flash"></div>
+<div id="scope"><svg viewBox="-100 -100 200 200"><g stroke="#000" fill="#000"><rect x="-100" y="-.35" width="62" height=".7"/><rect x="38" y="-.35" width="62" height=".7"/><rect x="-.35" y="-100" width=".7" height="62"/><rect x="-.35" y="38" width=".7" height="62"/>
+<rect x="-38" y="-1" width="26" height="2"/><rect x="12" y="-1" width="26" height="2"/><rect x="-1" y="-38" width="2" height="26"/><rect x="-1" y="12" width="2" height="26"/>
+<circle cx="-34" cy="0" r="1.1"/><circle cx="0" cy="-34" r="1.1"/><circle cx="-28" cy="0" r="1.1"/><circle cx="0" cy="-28" r="1.1"/><circle cx="-22" cy="0" r="1.1"/><circle cx="0" cy="-22" r="1.1"/><circle cx="-16" cy="0" r="1.1"/><circle cx="0" cy="-16" r="1.1"/><circle cx="16" cy="0" r="1.1"/><circle cx="0" cy="16" r="1.1"/><circle cx="22" cy="0" r="1.1"/><circle cx="0" cy="22" r="1.1"/><circle cx="28" cy="0" r="1.1"/><circle cx="0" cy="28" r="1.1"/><circle cx="34" cy="0" r="1.1"/><circle cx="0" cy="34" r="1.1"/><circle r=".9"/></g></svg></div><div id="dot"></div><div id="chev"><svg viewBox="-40 -40 80 80"><path d="M-22 14 L0 -10 L22 14" fill="none" stroke="#ff2a2a" stroke-width="3" style="filter:drop-shadow(0 0 4px #f22)"/><circle r="1.6" fill="#f33"/></svg></div><div id="dmg"></div><div id="flash"></div>
 <div id="hud" class="hide">
   <canvas id="radar" width="120" height="120"></canvas>
   <div id="top"></div><div id="feed"></div><div id="notes"></div><div id="banner"></div>

@@ -18,6 +18,6 @@ jobs:
       - run: node tests/host.test.js
       - run: gradle --no-daemon :app:assembleDebug
       - run: cp app/build/outputs/apk/debug/app-debug.apk khat-atash.apk
-      - run: gh release create "v${{ github.run_number }}" khat-atash.apk --title "خط آتش ${{ github.run_number }}" --notes "فایل khat-atash.apk را دانلود و نصب کنید."
+      - run: gh release create "v${{ github.run_number }}" khat-atash.apk --title "COUNTERMAN ${{ github.run_number }}" --notes "فایل khat-atash.apk را دانلود و نصب کنید."
         env:
           GH_TOKEN: ${{ github.token }}

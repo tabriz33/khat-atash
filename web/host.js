@@ -54,7 +54,7 @@ function createHost(DATA, send, now = () => performance.now() / 1000) {
 
   class Player {
     constructor(id, name, bot = false) {
-      Object.assign(this, { id, name, bot, conn: 0, local: false, key: '', gone: 0, team: 'T', pos: [0, 0, 0], yaw: 0, pitch: 0, crouch: 0, seq: 0 });
+      Object.assign(this, { id, name, bot, conn: 0, local: false, key: '', gone: 0, team: 'T', pos: [0, 0, 0], yaw: 0, pitch: 0, crouch: 0, seq: 0, ch: 0, ws: 0 });
       this.resetMatch();
     }
     resetMatch() { Object.assign(this, { money: 800, kills: 0, deaths: 0, alive: false, hp: 0 }); this.resetGear(); }
@@ -96,7 +96,7 @@ function createHost(DATA, send, now = () => performance.now() / 1000) {
         p.team = n('T') <= n('C') ? 'T' : 'C';
         this.players.set(p.id, p);
       }
-      Object.assign(p, { conn, local, gone: 0, name });
+      Object.assign(p, { conn, local, gone: 0, name, ch: (d.ch | 0) % 6, ws: Math.max(0, Math.min(6, d.ws | 0)) });
       this.send(p, { t: 'welcome', id: p.id, weapons: WEAPONS, items: ITEMS, maps: MAPS });
       this.lobbyMsg();
       if (this.phase !== 'lobby') {
@@ -116,7 +116,7 @@ function createHost(DATA, send, now = () => performance.now() / 1000) {
       const taken = new Set(this.humans().map(p => p.name));
       const names = BOTS.filter(n => !taken.has(n)).sort(() => Math.random() - .5);
       for (const [team, n] of [['T', s.botsT], ['C', s.botsC]])
-        for (let i = 0; i < n; i++) { const p = new Player(this.nextId++, '🤖' + names.pop(), true); p.team = team; this.players.set(p.id, p); }
+        for (let i = 0; i < n; i++) { const p = new Player(this.nextId++, '🤖' + names.pop(), true); p.team = team; p.ch = randint(0, 5); p.ws = Math.random() < .3 ? randint(1, 6) : 0; this.players.set(p.id, p); }
       for (const p of this.all()) p.resetMatch();
       Object.assign(this, { score: { T: 0, C: 0 }, lose: { T: 0, C: 0 }, round: 0, swapped: false, site: rnd(['A', 'B']) });
       this.cast(this.startMsg());
@@ -145,7 +145,7 @@ function createHost(DATA, send, now = () => performance.now() / 1000) {
       this.site = rnd(['A', 'B']);
     },
     spawn(p) {
-      if (!p.alive) { p.resetGear(); p.secondary = p.team === 'T' ? 'glock' : 'usp'; }
+      if (!p.alive) { p.resetGear(); p.secondary = p.team === 'T' ? 'tec9' : 'usp'; }
       else Object.assign(p, { bomb: false, path: [], goal: null, see: null, use: false, progress: 0 });
       const w = this.world;
       if (this.set.mode === 'dm') {
@@ -198,10 +198,10 @@ function createHost(DATA, send, now = () => performance.now() / 1000) {
       this.send(p, this.meMsg(p));
     },
     botBuy(p) {
-      if (this.set.mode === 'dm') { p.primary = rnd(['ak47', 'm4', 'mp5', 'p90', 'nova', 'awp', 'aug']); p.armor = 100; p.helmet = true; }
+      if (this.set.mode === 'dm') { p.primary = rnd(['ak47', 'm4', 'mp5', 'ak12', 'sg12', 'm40', 'm14', 'mac10']); p.armor = 100; p.helmet = true; }
       else {
         if (!p.primary && p.money >= 1500) {
-          const opts = Object.keys(WEAPONS).filter(k => { const w = WEAPONS[k]; return ['rifle', 'smg', 'sniper', 'shotgun'].includes(w.cat) && w.price <= p.money && (!w.side || w.side === p.team) && (k !== 'awp' || Math.random() < .3); });
+          const opts = Object.keys(WEAPONS).filter(k => { const w = WEAPONS[k]; return ['rifle', 'smg', 'sniper', 'shotgun'].includes(w.cat) && w.price <= p.money && (!w.side || w.side === p.team) && (k !== 'm40' || Math.random() < .3); });
           if (opts.length) { p.primary = rnd(opts.sort((a, b) => WEAPONS[a].price - WEAPONS[b].price).slice(-4)); p.money -= WEAPONS[p.primary].price; }
         }
         if (p.money >= 1000 && p.armor < 50) { p.money -= 1000; p.armor = 100; p.helmet = true; }
@@ -440,7 +440,12 @@ function createHost(DATA, send, now = () => performance.now() / 1000) {
         }
         for (const s of this.supplies) if (s.on && dist(p.pos, s.pos) < 1.4) {
           s.on = false; p.hp = Math.min(100, p.hp + 35); p.armor = Math.min(100, p.armor + 50);
-          this.send(p, { t: 'supply' }); this.send(p, this.meMsg(p));
+          const r = Math.random(); let prize = 'Health +35, Armor +50';
+          if (r < .35) { p.money = Math.min(16000, p.money + 600); prize += ', $600'; }
+          else if (r < .6 && p.nades.he < 1) { p.nades.he++; prize += ', HE Grenade'; }
+          else if (r < .8 && p.nades.flash < 2) { p.nades.flash++; prize += ', Flashbang'; }
+          else if (p.nades.smoke < 1) { p.nades.smoke++; prize += ', Smoke'; }
+          this.send(p, { t: 'supply', prize }); this.send(p, this.meMsg(p));
         }
         const b = this.bomb;
         if (b && b.state === 'dropped' && p.team === 'T' && dist(p.pos, b.pos) < 1.3) {
@@ -453,7 +458,7 @@ function createHost(DATA, send, now = () => performance.now() / 1000) {
       const r = v => Math.round(v * 100) / 100, names = {};
       for (const p of this.players.values()) names[p.id] = [p.name, p.kills, p.deaths, p.money];
       const base = {
-        t: 'snap', p: this.all().map(p => [p.id, r(p.pos[0]), r(p.pos[1]), r(p.pos[2]), r(p.yaw), r(p.pitch), p.crouch, p.cur, p.alive ? 1 : 0, p.team]),
+        t: 'snap', p: this.all().map(p => [p.id, r(p.pos[0]), r(p.pos[1]), r(p.pos[2]), r(p.yaw), r(p.pitch), p.crouch, p.cur, p.alive ? 1 : 0, p.team, p.ch, p.ws]),
         phase: this.phase, timer: Math.max(0, r(this.timer)), score: this.score, round: this.round, names,
         bomb: this.bomb && { state: this.bomb.state, pos: this.bomb.pos },
         drops: [...this.drops.values()].map(d => [d.w, d.pos]), sup: this.supplies.filter(s => s.on).map(s => s.pos),
@@ -471,6 +476,7 @@ function createHost(DATA, send, now = () => performance.now() / 1000) {
           if (d.w === 'knife' || d.w === p.primary || d.w === p.secondary) p.cur = d.w || p.cur;
         }
       } else if (t === 'fire') this.shot(p, d);
+      else if (t === 'look') { p.ch = (d.ch | 0) % 6; p.ws = Math.max(0, Math.min(6, d.ws | 0)); }
       else if (t === 'buy') this.buy(p, d.item);
       else if (t === 'use') p.use = !!d.on;
       else if (t === 'throw') this.throwNade(p, d.k, d.v.slice(0, 3).map(Number));

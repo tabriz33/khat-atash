@@ -133,7 +133,7 @@ let openedAt=-1e9;
 addEventListener('click',e=>{if(performance.now()-openedAt<450){e.stopPropagation();e.preventDefault()}},true);
 function closePanels(){for(const p of['buy','board','opts'])$('#'+p).classList.add('hide')}
 function togglePanel(p){const e=$('#'+p),open=e.classList.contains('hide');closePanels();if(open){trigger=false;({buy:drawBuy,board:drawBoard,opts:drawOpts})[p]();e.classList.remove('hide');openedAt=performance.now()}}
-const CATS=[['pistol','کلت'],['smg','مسلسل دستی'],['shotgun','شاتگان'],['rifle','تفنگ تهاجمی'],['sniper','تک‌تیرانداز'],['heavy','سنگین']];
+const CATS=[['pistol','Pistols'],['smg','SMG'],['shotgun','Shotguns'],['rifle','Rifles'],['sniper','Sniper Rifles'],['heavy','Machine Guns']];
 function drawBuy(){
   const b=(id,n,price,have)=>`<button data-i="${id}" ${!canBuy||me.money<price||have?'disabled':''} class="${have?'on':''}">${n}<small>$${price}</small></button>`;
   $('#buy').innerHTML=`<div class="row"><h3>🛒 فروشگاه — $${me.money}</h3><span style="flex:1">${canBuy?'':'⛔ زمان خرید تمام شده'}</span><button id="x">بستن ✕</button></div>`+
@@ -209,27 +209,56 @@ function updateHud(dt){
 }
 
 /* ================= منو و حلقه بازی ================= */
+let tab='play';
+const swatch=c=>`linear-gradient(90deg,${[c.uniform,c.vest,c.pants,c.helmet].map(v=>`rgb(${v.map(x=>Math.min(255,Math.round(x*340))).join(',')})`).map((x,i)=>x+' '+i*25+'% '+(i+1)*25+'%').join(',')})`;
+function openBox(){
+  if(prof.boxes<1)return;prof.boxes--;
+  const locked=[1,2,3,4,5,6].filter(i=>!prof.skins.includes(i)),i=locked.length&&Math.random()<.85?locked[Math.floor(Math.random()*locked.length)]:1+Math.floor(Math.random()*6),dup=prof.skins.includes(i);
+  if(!dup)prof.skins.push(i);else prof.boxes+=0;
+  prof.last=WSKINS[i][0]+(dup?' (duplicate)':' — NEW!');saveProf();beep(.3,700,.3,'triangle');drawMenu();
+}
 function drawMenu(){
   const m=$('#menu');
+  const side=(items)=>`<div class="side"><div class="logo">COUNTERMAN<small>OFFLINE · WI-FI · TEAM ACTION</small></div><div style="height:18px"></div>${items}</div>`;
   if(!name){
-    m.innerHTML=`<h1>🔥 خط آتش</h1><p style="text-align:center">تیراندازی تیمی آفلاین</p><form class="box" id="f" style="max-width:360px"><input type="text" id="nm" maxlength="14" placeholder="اسم سرباز"><div class="row" style="justify-content:center"><button class="go">ورود</button></div></form>`;
+    m.innerHTML=side('')+`<div class="main"><div class="box" style="max-width:360px;margin-top:20vh"><h3>نام بازیکن</h3><form id="f"><input type="text" id="nm" maxlength="14" placeholder="Name"><div class="row" style="justify-content:center"><button class="go">OK</button></div></form></div></div>`;
     $('#f').onsubmit=e=>{e.preventDefault();name=$('#nm').value.trim();if(!name)return;store.set('name',name);audio();connect();drawMenu()};return;
   }
-  if(!lobby){m.innerHTML='<h1>🔥 خط آتش</h1><p style="text-align:center">در حال اتصال…</p>';return}
-  const S=lobby.set,h=lobby.host,mine=lobby.players.find(p=>p.id===lobby.you)||{};
-  const opts=(k,list)=>`<div class="row">${list.map(([v,t])=>`<button data-set="${k}" data-v='${JSON.stringify(v)}' class="${S[k]===v?'on':''}" ${h?'':'disabled'}>${t}</button>`).join('')}</div>`;
+  if(!lobby){m.innerHTML=side('')+'<div class="main"><p style="text-align:center;margin-top:30vh">Connecting…</p></div>';return}
+  const S=lobby.set,h=lobby.host,mine=lobby.players.find(p=>p.id===lobby.you)||{},team=mine.team||'C';
+  const opts=(k,list)=>`<div class="row eng">${list.map(([v,t])=>`<button data-set="${k}" data-v='${JSON.stringify(v)}' class="${S[k]===v?'on':''}" ${h?'':'disabled'}>${t}</button>`).join('')}</div>`;
   const nums=[0,1,2,3,4,5].map(n=>[n,n]);
-  m.innerHTML=`<h1>🔥 خط آتش</h1>
-  <div class="box"><h3>دوستان به همین وای‌فای / هات‌اسپات وصل شوند. در برنامه «وصل شدن» را بزنند، یا این آدرس را در مرورگر باز کنند:</h3>${lobby.urls.map(u=>`<div class="url">${esc(u)}</div>`).join('')||'<div>آدرس پیدا نشد. هات‌اسپات را روشن کن و صبر کن.</div>'}</div>
-  <div class="box"><h3>نقشه</h3>${opts('map',Object.entries(MAPNAME))}</div>
-  <div class="box cols">${['C','T'].map(t=>`<div><h3 class="t${t}">تیم ${TEAM[t]}</h3>${lobby.players.filter(p=>p.team===t).map(p=>`<div>${esc(p.name)}${p.id===lobby.you?' (تو)':''}${p.on?'':' ⚠️'}</div>`).join('')}
-     <div class="row"><button data-team="${t}" class="${mine.team===t?'on':''}">${mine.team===t?'✔ تیم من':'می‌روم این تیم'}</button></div></div>`).join('')}</div>
-  <div class="box"><h3>حالت</h3>${opts('mode',[['bomb','💣 بمب‌گذاری'],['dm','⚔️ تیم‌به‌تیم (زنده شدن دوباره)']])}
-    <h3>راند لازم برای برد</h3>${opts('rounds',[[5,5],[8,8],[13,13]])}<h3>بات در تیم پلیس</h3>${opts('botsC',nums)}<h3>بات در تیم مهاجم</h3>${opts('botsT',nums)}
-    <h3>سختی بات</h3>${opts('diff',[['easy','آسان'],['normal','متوسط'],['hard','سخت']])}</div>
-  <div class="box row startbar">${h?'<button class="go" id="start" style="font-size:20px;padding:10px 40px">▶ شروع بازی</button>':lobby.running?'بازی در حال اجراست…':'منتظر شروع میزبان…'}<button id="rename">تغییر اسم</button></div>`;
+  const items=[['play','New Game','شروع'],['team','Choose Team','تیم و شخصیت'],['load','Loadout','دوربین و اسکین'],['box','Gift Box','باکس هدیه ('+prof.boxes+')']].map(([k,t,f])=>`<button class="item ${tab===k?'on':''}" data-tab="${k}">${t}<small>${f}</small></button>`).join('')
+    +`<div style="flex:1"></div>`+(h?'<button class="item go" id="start" style="color:#fff;background:#8a7c26">▶ Start Match</button>':`<div style="padding:8px;color:#9a9">${lobby.running?'Match running…':'Waiting for host…'}</div>`)
+    +`<button class="item" id="rename" style="font-size:13px">${esc(name)} ✎</button>`;
+  let body='';
+  if(tab==='play')body=`<div class="box"><h3>Players join this Wi-Fi / hotspot</h3><div class="url">${(lobby.urls||[]).map(esc).join('<br>')}</div></div>
+    <div class="box"><h3 class="eng">MAP</h3>${opts('map',Object.entries(MAPNAME))}</div>
+    <div class="box"><h3 class="eng">GAME TYPE</h3>${opts('mode',[['bomb','Bomb / Defuse'],['dm','Team Deathmatch']])}
+    <h3 class="eng">ROUNDS TO WIN</h3>${opts('rounds',[[5,5],[8,8],[13,13]])}<h3 class="eng">BOTS — Counter-Terrorists</h3>${opts('botsC',nums)}<h3 class="eng">BOTS — Terrorists</h3>${opts('botsT',nums)}
+    <h3 class="eng">BOT SKILL</h3>${opts('diff',[['easy','Easy'],['normal','Normal'],['hard','Hard']])}</div>`;
+  if(tab==='team'){
+    const key=team==='C'?'chC':'chT';
+    body=`<div class="box cols eng">${['C','T'].map(t=>`<div><h3 class="t${t}">${TEAM[t]}</h3>${lobby.players.filter(p=>p.team===t).map(p=>`<div>${esc(p.name)}${p.id===lobby.you?' (you)':''}${p.on?'':' ⚠️'}</div>`).join('')}
+      <div class="row"><button data-team="${t}" class="${mine.team===t?'on':''}">${mine.team===t?'✔ Your team':'Join'}</button></div></div>`).join('')}</div>
+    <div class="box"><h3 class="eng">CHARACTER — ${TEAM[team]}</h3><div class="chars">${CHARS[team].map((c,i)=>`<button data-ch="${i}" class="${prof[key]===i?'on':''}"><i style="background:${swatch(c.c)}"></i>${c.n}</button>`).join('')}</div></div>`;
+  }
+  if(tab==='load')body=`<div class="box eng"><h3>SIGHT (rifles, SMG)</h3><div class="row">${[['','Iron sights'],['reddot','Red dot'],['acog','ACOG 4x']].map(([v,t])=>`<button data-sight="${v}" class="${prof.sight===v?'on':''}">${t}</button>`).join('')}</div>
+    <h3>SUPPRESSOR</h3><div class="row"><button data-supp="1" class="${prof.supp?'on':''}">${prof.supp?'Attached':'Off'}</button></div>
+    <h3>WEAPON SKIN</h3><div class="skins">${WSKINS.map(([n,t],i)=>{const own=prof.skins.includes(i);return`<button data-wskin="${i}" class="${prof.ws===i?'on':''}" ${own?'':'disabled'}><i style="display:block;height:26px;border-radius:2px;margin-bottom:3px;border:1px solid #000;background:rgb(${t.map(x=>Math.min(255,Math.round(x*120))).join(',')})"></i>${own?n:'🔒 '+n}</button>`}).join('')}</div></div>`;
+  if(tab==='box')body=`<div class="box eng" style="text-align:center"><h3 style="font-size:22px">🎁 GIFT BOX × ${prof.boxes}</h3><p style="direction:rtl;color:#cdd">هر بازی کامل ۱ باکس، و هر ۱۰ کشته ۱ باکس. جعبه‌های هدیه‌ی داخل نقشه هم جایزه دارند.</p>
+    <div style="font-size:90px;margin:10px">🎁</div><button class="go" id="openbox" style="font-size:20px;padding:10px 36px" ${prof.boxes?'':'disabled'}>Open</button>
+    ${prof.last?`<h3 style="margin-top:14px">You got: ${prof.last}</h3>`:''}<p style="color:#9a9;margin-top:8px">Skins owned: ${prof.skins.length} / ${WSKINS.length}</p></div>`;
+  m.innerHTML=side(items)+`<div class="main">${body}</div>`;
+  m.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;drawMenu()});
   m.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>send({t:'set',k:b.dataset.set,v:JSON.parse(b.dataset.v)}));
   m.querySelectorAll('[data-team]').forEach(b=>b.onclick=()=>send({t:'team',team:b.dataset.team}));
+  const look=()=>{saveProf();send({t:'look',ch:team==='C'?prof.chC:prof.chT,ws:prof.ws});drawMenu()};
+  m.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>{prof[team==='C'?'chC':'chT']=+b.dataset.ch;look()});
+  m.querySelectorAll('[data-wskin]').forEach(b=>b.onclick=()=>{prof.ws=+b.dataset.wskin;look()});
+  m.querySelectorAll('[data-sight]').forEach(b=>b.onclick=()=>{prof.sight=b.dataset.sight;saveProf();drawMenu()});
+  m.querySelectorAll('[data-supp]').forEach(b=>b.onclick=()=>{prof.supp=!prof.supp;saveProf();drawMenu()});
+  const ob=$('#openbox');if(ob)ob.onclick=openBox;
   const s=$('#start');if(s)s.onclick=()=>{audio();fullscreen();send({t:'start'})};
   $('#rename').onclick=()=>{name='';drawMenu()};
 }
@@ -238,6 +267,7 @@ function startGame(map){
   $('#menu').classList.add('hide');hud.classList.remove('hide');document.body.classList.add('playing');closePanels();$('#banner').textContent='';place();drawSlots();
 }
 function stopGame(){
+  prof.matches++;saveProf();
   playing=false;if(editing)edit(false);closePanels();hud.classList.add('hide');$('#menu').classList.remove('hide');document.body.classList.remove('playing');
   setScope(false);flashT=dmgT=0;$('#flash').style.opacity=$('#dmg').style.opacity=0;document.exitPointerLock&&document.exitPointerLock();
 }

@@ -28,7 +28,7 @@ try:
         c.reload(); time.sleep(3); print("rejoin", c.evaluate("[playing,snap&&snap.phase]"))
         a.evaluate("send({t:'stop'})"); time.sleep(1)
         a.evaluate("send({t:'set',k:'mode',v:'dm'});send({t:'set',k:'botsT',v:4});send({t:'set',k:'botsC',v:5})"); time.sleep(.5); a.evaluate("$('#start').click()"); time.sleep(2)
-        for w in ("ak47", "awp", "deagle", "m249", "p90", "knife"):
+        for w in ("ak47", "m40", "m4", "rpk", "mp5", "knife"):
             if w != "knife": a.evaluate(f"send({{t:'buy',item:'{w}'}})")
             time.sleep(.5)
             if w == "knife": a.evaluate("equip('knife')")
