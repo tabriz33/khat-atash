@@ -54,6 +54,7 @@ function makeAtlas(){
   tile(6,'#e3d2b0',()=>{blotch(24,'rgba(150,115,70,.22)',52);blotch(16,'rgba(255,248,228,.35)',40);speck(4000,.13,2);crack(6)});
   tile(7,'#ffffff',()=>{for(let k=0;k<T;k+=4){x.fillStyle='rgba(0,0,0,.08)';x.fillRect(k,0,2,T);x.fillRect(0,k,T,2)}blotch(30,'rgba(0,0,0,.22)',26);speck(2000,.15,2)});
   tile(8,'#ffffff',()=>{for(let k=0;k<T;k+=42){x.fillStyle='rgba(0,0,0,.45)';x.fillRect(k,0,3,T)}x.strokeStyle='rgba(0,0,0,.2)';for(let k=0;k<200;k++){const a=rnd()*T,b=rnd()*T;x.beginPath();x.moveTo(a,b);x.lineTo(a+rnd()*4-2,b+20+rnd()*40);x.stroke()}speck(1500,.15,2)});
+  for(const [i,ch] of [[9,'A'],[10,'B']])tile(i,'#c9a24a',()=>{x.clearRect(0,0,T,T);x.fillStyle='rgba(0,0,0,0)';x.fillRect(0,0,T,T);x.fillStyle='#d9b02e';x.font='bold 200px Arial Black,Impact,sans-serif';x.textAlign='center';x.textBaseline='middle';x.strokeStyle='#3a2a08';x.lineWidth=8;x.strokeText(ch,T/2,T/2+8);x.fillText(ch,T/2,T/2+8);x.strokeStyle='#d9b02e';x.lineWidth=10;x.strokeRect(12,12,T-24,T-24)});
   atlas=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,atlas);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,c);
   gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
   const ext=gl.getExtension('EXT_texture_filter_anisotropic');if(ext)gl.texParameterf(gl.TEXTURE_2D,ext.TEXTURE_MAX_ANISOTROPY_EXT,4);
@@ -403,6 +404,8 @@ function buildStatic(){
     for(let x=A;x<C;x++)for(let z=B;z<D;z++){const k=.8+hash(x,z)*.35;quad(a,[x,.02,z+1],[x+1,.02,z+1],[x+1,.02,z],[x,.02,z],5,[.14*k,.44*k,.52*k])}
     for(const[p,q,r,t]of[[A-.15,B-.15,C+.15,B+.1],[A-.15,D-.1,C+.15,D+.15],[A-.15,B+.1,A+.1,D-.1],[C-.1,B+.1,C+.15,D-.1]])box(a,p,0,q,r,.09,t,3,[.6,.66,.5]);
   }
+  for(const k in m.sites){const q=m.sites[k],cxm=(q[0]+q[2]+1)/2*CELL,czm=(q[1]+q[3]+1)/2*CELL,r=Math.min(q[2]-q[0]+1,q[3]-q[1]+1)*CELL*.32;
+    quad(a,[cxm-r,.03,czm+r],[cxm+r,.03,czm+r],[cxm+r,.03,czm-r],[cxm-r,.03,czm-r],k==='A'?9:10,[1,1,1])}
   // دورنما
   const W2=m.w*CELL,H2=m.h*CELL;
   quad(a,[-60,-.05,H2+60],[W2+60,-.05,H2+60],[W2+60,-.05,-60],[-60,-.05,-60],Th.floor,mulv(Th.tint,.8));

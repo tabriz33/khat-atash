@@ -140,7 +140,7 @@ function drawBuy(){
    CATS.map(([c,t])=>`<h3>${t}</h3><div class="grid">${Object.entries(W).filter(([,w])=>w.cat===c&&(!w.side||w.side===me.team)).map(([k,w])=>b(k,w.name,w.price,k===me.primary||k===me.secondary)).join('')}</div>`).join('')+
    `<h3>تجهیزات</h3><div class="grid">${Object.entries(ITEMS).filter(([k])=>k!=='kit'||me.team==='C').map(([k,[n,p]])=>b(k,n,p,k==='kit'&&me.kit)).join('')}</div>`;
   $('#x').onclick=closePanels;
-  $('#buy').querySelectorAll('[data-i]').forEach(e=>e.onclick=()=>{send({t:'buy',item:e.dataset.i});beep(.2,700,.08,'sine')});
+  $('#buy').querySelectorAll('[data-i]').forEach(e=>e.onclick=()=>{send({t:'buy',item:e.dataset.i});playSnd('cash',.5)});
 }
 function drawBoard(){
   if(!snap)return;const rows=t=>snap.p.filter(p=>p[9]===t).map(p=>[p[0],p[8],...snap.names[p[0]]]).sort((a,b)=>b[3]-a[3])
@@ -173,7 +173,7 @@ function banner(t,s){$('#banner').textContent=t;bannerT=s}
 function note(t){const d=document.createElement('div');d.textContent=t;const n=$('#notes');n.appendChild(d);while(n.children.length>3)n.firstChild.remove();setTimeout(()=>d.remove(),3500)}
 function feed(m){const d=document.createElement('div');d.innerHTML=`<span class="t${m.kt}">${esc(m.k)}</span> [${esc(m.w)}${m.head?' 🎯':''}] <span class="t${m.vt}">${esc(m.v)}</span>`;
   const f=$('#feed');f.appendChild(d);while(f.children.length>4)f.firstChild.remove();setTimeout(()=>d.remove(),6000)}
-function hitMarker(m){const e=$('#hitm');e.style.opacity=1;e.style.color=m.kill?'#f33':m.head?'#fc0':'#fff';clearTimeout(e.t);e.t=setTimeout(()=>e.style.opacity=0,m.kill?350:130);beep(.2,m.head?1500:1000,.05);if(m.kill)beep(.25,500,.18,'triangle')}
+function hitMarker(m){const e=$('#hitm');e.style.opacity=1;e.style.color=m.kill?'#f33':m.head?'#fc0':'#fff';clearTimeout(e.t);e.t=setTimeout(()=>e.style.opacity=0,m.kill?350:130);playSnd(m.head?'head':'tick',m.head?.7:.5);if(m.kill)playSnd('flesh',.4)}
 const cross=$('#cross');cross.innerHTML='<i></i><i></i><i></i><i></i>';
 const radar=$('#radar').getContext('2d');
 function drawRadar(){
@@ -215,7 +215,7 @@ function openBox(){
   if(prof.boxes<1)return;prof.boxes--;
   const locked=[1,2,3,4,5,6].filter(i=>!prof.skins.includes(i)),i=locked.length&&Math.random()<.85?locked[Math.floor(Math.random()*locked.length)]:1+Math.floor(Math.random()*6),dup=prof.skins.includes(i);
   if(!dup)prof.skins.push(i);else prof.boxes+=0;
-  prof.last=WSKINS[i][0]+(dup?' (duplicate)':' — NEW!');saveProf();beep(.3,700,.3,'triangle');drawMenu();
+  prof.last=WSKINS[i][0]+(dup?' (duplicate)':' — NEW!');saveProf();playSnd('pickup',.7);drawMenu();
 }
 function drawMenu(){
   const m=$('#menu');
