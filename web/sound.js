@@ -79,6 +79,12 @@ function initSound(){
   SND.smoke=[mk(2.2,(d,n)=>{const f=lpf(.2),g=lpf(.03);for(let i=0;i<n;i++){const t=i/sr;d[i]=(f(rnd())*.5+g(rnd())*.8)*Math.min(1,t*20)*Math.exp(-t*1.8)}tick(d,0,1,.4);norm(d,.7)})];
   SND.clink=[mk(.35,d=>{ping(d,0,2300,14,.4);ping(d,0,3400,18,.25);ping(d,.07,2600,18,.25);tick(d,0,.7,.7);norm(d,.7)})];
   SND.pin=[mk(.3,d=>{tick(d,0,.8,.6);ping(d,0,1900,60,.3);tick(d,.12,.6,.7);ping(d,.12,2500,70,.25);norm(d,.7)})];
+  /* ----- بمب: کاشتن و خنثی‌کردن ----- */
+  SND.plantkey=[mk(.09,(d,n)=>{for(let i=0;i<n;i++){const t=i/sr;d[i]=(Math.sin(6.2832*1450*t)+Math.sin(6.2832*2200*t)*.5)*Math.exp(-t*38)*Math.min(1,t*600)}norm(d,.6)}),
+    mk(.09,(d,n)=>{for(let i=0;i<n;i++){const t=i/sr;d[i]=(Math.sin(6.2832*1750*t)+Math.sin(6.2832*2500*t)*.5)*Math.exp(-t*38)*Math.min(1,t*600)}norm(d,.6)})];
+  SND.planted=[mk(1.1,(d,n)=>{for(let i=0;i<n;i++){const t=i/sr,g=t<.35?1:t<.45?0:t<.8?1:t<.9?0:1;d[i]=Math.sin(6.2832*(t<.8?880:1320)*t)*g*Math.exp(-t*2.2)*Math.min(1,t*500)}tick(d,0,.8,.6);norm(d,.7)})];
+  SND.defkey=[mk(.07,d=>{tick(d,0,1,.55);ping(d,0,3200,120,.3);ping(d,0,700,90,.4);norm(d,.65)})];
+  SND.defused=[mk(.9,d=>{tick(d,0,1,.7);ping(d,0,2400,30,.5);tick(d,.12,.9,.6);ping(d,.12,1600,16,.45);ping(d,.28,1200,5,.5);ping(d,.28,1800,6,.3);norm(d,.8)})];
   /* ----- رابط و بمب ----- */
   SND.beep=[mk(.12,(d,n)=>{for(let i=0;i<n;i++){const t=i/sr;d[i]=Math.sin(6.2832*2100*t)*Math.exp(-t*28)*Math.min(1,t*500)}norm(d,.7)})];
   SND.cash=[mk(.5,d=>{ping(d,0,1500,9,.5);ping(d,.07,2250,7,.45);ping(d,.07,3300,10,.2);tick(d,0,.5,.6);norm(d,.7)})];

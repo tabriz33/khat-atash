@@ -350,6 +350,11 @@ function buildStatic(){
         const P=[[x0,0,z1],[x1,0,z1],[x1,0,z0],[x0,0,z0]],cols=P.map(p=>mulv(tint,ao(p[0],p[2])*v));
         const[u,vv,s]=UV(Th.floor),uvs=[[u+s*i/2,vv+s*(j+1)/2],[u+s*(i+1)/2,vv+s*(j+1)/2],[u+s*(i+1)/2,vv+s*j/2],[u+s*i/2,vv+s*j/2]];
         for(const q of[0,1,2,0,2,3])vert(a,P[q],uvs[q],cols[q],[0,1,0]);}
+      if(c==='.'&&!anbar&&decor!=='ice'){ // تیرهای چوبی روی گذرهای باریک (حس کوچه‌های دست‌ساز)
+        const wx=!open(x-1,z)&&!open(x+1,z),wz=!open(x,z-1)&&!open(x,z+1);
+        if((wx||wz)&&hash(x,z,13)<.7){const y0=3.15,y1=3.4;
+          if(wx)box(a,X-.05,y0,Z+.75,X+CELL+.05,y1,Z+1.25,2,[.62,.46,.3]);else box(a,X+.75,y0,Z-.05,X+1.25,y1,Z+CELL+.05,2,[.62,.46,.3]);}
+      }
       if(c==='c'||c==='C'){
         const h=BOXH[c],barrels=hash(x,z,3)<.3;
         if(barrels){const col=anbar?[.5,.65,.9]:[.85,.45,.3];for(const[dx,dz]of[[.57,.57],[1.43,.57],[.57,1.43],[1.43,1.43]]){barrel(a,X+dx,Z+dz,0,hash(x+dx,z+dz)<.4?[.45,.62,.45]:col);if(c==='C')barrel(a,X+dx,Z+dz,1.15,col)}}
